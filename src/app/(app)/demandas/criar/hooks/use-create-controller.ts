@@ -42,6 +42,7 @@ import {
   buildTicketCreatePayload,
   mapTicketOutToCreateForm,
 } from '../ticket-create/ticket-create.mapper'
+import { getTicketCreateServiceItemError } from '../ticket-create/ticket-create-form-errors'
 import {
   type TicketCreateForm,
   ticketCreateSchema,
@@ -425,6 +426,15 @@ export function useTicketCreateController() {
   const isTicketNaturesLoading = ticketNaturesQuery.isLoading
   const isTicketsLoading = ticketsQuery.isLoading
   const isTeamsLoading = teamsQuery.isLoading
+  const serviceModalValidationError =
+    serviceModalOpen && serviceModalEditIndex !== null
+      ? getTicketCreateServiceItemError(
+          errors,
+          serviceModalOpen,
+          serviceModalEditIndex,
+        )
+      : undefined
+
   const linkedTicketId = watch('linked_ticket_id')
   const existingAttachments =
     linkedAttachments && linkedAttachments.ticketId === linkedTicketId
@@ -633,6 +643,7 @@ export function useTicketCreateController() {
     openSections,
     serviceModalOpen,
     serviceModalEditIndex,
+    serviceModalValidationError,
     ticketSearch,
     ticketPopoverOpen,
     selectedTicketLabel,

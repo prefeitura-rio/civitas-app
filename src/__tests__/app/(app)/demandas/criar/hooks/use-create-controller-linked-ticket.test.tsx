@@ -218,7 +218,7 @@ it('falha atrasada de um chamado trocado não desfaz o vínculo atual', async ()
   expect(result.current.existingAttachments).toEqual([attachment('ticket-b-1')])
 })
 
-it.failing('expõe o erro do serviço aberto no modal', async () => {
+it('expõe o erro do serviço aberto no modal', async () => {
   const { result } = await renderController()
 
   act(() => {

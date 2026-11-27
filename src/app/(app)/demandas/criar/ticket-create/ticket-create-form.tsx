@@ -57,7 +57,6 @@ import { TICKET_CREATE_STRING_LIMITS as L } from './ticket-create.constant'
 import styles from './ticket-create-form.module.css'
 import {
   getTicketCreateFormErrorMessage,
-  getTicketCreateServiceItemError,
   serviceItemErrorLabel,
 } from './ticket-create-form-errors'
 
@@ -1289,15 +1288,7 @@ export function TicketCreateForm() {
       <ServiceModal
         serviceModalOpen={vm.serviceModalOpen}
         editIndex={vm.serviceModalEditIndex}
-        validationError={
-          vm.serviceModalOpen && vm.serviceModalEditIndex !== null
-            ? getTicketCreateServiceItemError(
-                vm.errors,
-                vm.serviceModalOpen,
-                vm.serviceModalEditIndex,
-              )
-            : undefined
-        }
+        validationError={vm.serviceModalValidationError}
         closeServiceModal={vm.closeServiceModal}
         readOnly={false}
         initialBuscaPorPlaca={initialBuscaPorPlaca}

@@ -78,7 +78,6 @@ import {
 } from '../../criar/ticket-create/ticket-create.constant'
 import {
   getTicketCreateFormErrorMessage,
-  getTicketCreateServiceItemError,
   serviceItemErrorLabel,
 } from '../../criar/ticket-create/ticket-create-form-errors'
 import { useAttachmentPreviewUrl } from '../hooks/use-attachment-preview-url'
@@ -2083,15 +2082,7 @@ export function EmailToTicketView() {
         readOnly={false}
         serviceModalOpen={vm.serviceModalOpen}
         editIndex={vm.serviceModalEditIndex}
-        validationError={
-          vm.serviceModalOpen && vm.serviceModalEditIndex !== null
-            ? getTicketCreateServiceItemError(
-                vm.errors,
-                vm.serviceModalOpen,
-                vm.serviceModalEditIndex,
-              )
-            : undefined
-        }
+        validationError={vm.serviceModalValidationError}
         closeServiceModal={vm.closeServiceModal}
         initialBuscaPorPlaca={initialBuscaPorPlaca}
         initialBuscaPorRadar={initialBuscaPorRadar}
