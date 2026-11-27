@@ -4,7 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronLeft, Plus, Trash, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { Controller, useForm } from 'react-hook-form'
+import {
+  Controller,
+  type ControllerRenderProps,
+  type FieldValues,
+  useForm,
+} from 'react-hook-form'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -36,6 +41,7 @@ import {
   SERVICE_CONFIG,
 } from '../../ticket-create/ticket-create.constant'
 import styles from '../../ticket-create/ticket-create-form.module.css'
+import { localizeFormErrorMessage } from '../../ticket-create/ticket-create-form-errors'
 import {
   serviceAnaliseDeImagemSchema,
   serviceAtlasCivitasSchema,
@@ -318,7 +324,37 @@ function externalAddressError(
   ) {
     return undefined
   }
-  return /^required$/i.test(error.message) ? 'Campo obrigatório' : error.message
+  return localizeFormErrorMessage(error.message)
+}
+
+function AddressInput({
+  field,
+  error,
+}: {
+  field: Omit<ControllerRenderProps<FieldValues>, 'value'> & {
+    value: string | null | undefined
+  }
+  error: string | undefined
+}) {
+  return (
+    <div className="min-w-0 flex-1 space-y-1">
+      <Input
+        className={`h-11 w-full ${styles.inputBg} ${error ? 'border-destructive' : ''}`}
+        aria-invalid={Boolean(error)}
+        placeholder="Endereço"
+        value={field.value ?? ''}
+        onChange={field.onChange}
+        onBlur={field.onBlur}
+        name={field.name}
+        ref={field.ref}
+      />
+      {error && (
+        <p className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function normalizePlatesMaskedForBusca(
@@ -848,37 +884,19 @@ function BuscaPorImagemForm({
                   <Controller
                     control={form.control}
                     name={`addresses.${index}`}
-                    render={({ field }) => {
-                      const error =
-                        errors.addresses?.[index]?.message ??
-                        externalAddressError(
-                          validationError,
-                          index,
-                          form.formState.dirtyFields.addresses?.[index],
-                        )
-                      return (
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <Input
-                            className={`h-11 w-full ${styles.inputBg} ${error ? 'border-destructive' : ''}`}
-                            aria-invalid={Boolean(error)}
-                            placeholder="Endereço"
-                            value={field.value ?? ''}
-                            onChange={field.onChange}
-                            onBlur={field.onBlur}
-                            name={field.name}
-                            ref={field.ref}
-                          />
-                          {error && (
-                            <p
-                              className="text-xs text-destructive"
-                              role="alert"
-                            >
-                              {error}
-                            </p>
-                          )}
-                        </div>
-                      )
-                    }}
+                    render={({ field }) => (
+                      <AddressInput
+                        field={field}
+                        error={
+                          errors.addresses?.[index]?.message ??
+                          externalAddressError(
+                            validationError,
+                            index,
+                            form.formState.dirtyFields.addresses?.[index],
+                          )
+                        }
+                      />
+                    )}
                   />
                   <Button
                     type="button"
@@ -1287,37 +1305,19 @@ function ReservaImagemForm({
                   <Controller
                     control={form.control}
                     name={`addresses.${index}`}
-                    render={({ field }) => {
-                      const error =
-                        errors.addresses?.[index]?.message ??
-                        externalAddressError(
-                          validationError,
-                          index,
-                          form.formState.dirtyFields.addresses?.[index],
-                        )
-                      return (
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <Input
-                            className={`h-11 w-full ${styles.inputBg} ${error ? 'border-destructive' : ''}`}
-                            aria-invalid={Boolean(error)}
-                            placeholder="Endereço"
-                            value={field.value ?? ''}
-                            onChange={field.onChange}
-                            onBlur={field.onBlur}
-                            name={field.name}
-                            ref={field.ref}
-                          />
-                          {error && (
-                            <p
-                              className="text-xs text-destructive"
-                              role="alert"
-                            >
-                              {error}
-                            </p>
-                          )}
-                        </div>
-                      )
-                    }}
+                    render={({ field }) => (
+                      <AddressInput
+                        field={field}
+                        error={
+                          errors.addresses?.[index]?.message ??
+                          externalAddressError(
+                            validationError,
+                            index,
+                            form.formState.dirtyFields.addresses?.[index],
+                          )
+                        }
+                      />
+                    )}
                   />
                   <Button
                     type="button"
@@ -1508,37 +1508,19 @@ function AnaliseImagemForm({
                   <Controller
                     control={form.control}
                     name={`addresses.${index}`}
-                    render={({ field }) => {
-                      const error =
-                        errors.addresses?.[index]?.message ??
-                        externalAddressError(
-                          validationError,
-                          index,
-                          form.formState.dirtyFields.addresses?.[index],
-                        )
-                      return (
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <Input
-                            className={`h-11 w-full ${styles.inputBg} ${error ? 'border-destructive' : ''}`}
-                            aria-invalid={Boolean(error)}
-                            placeholder="Endereço"
-                            value={field.value ?? ''}
-                            onChange={field.onChange}
-                            onBlur={field.onBlur}
-                            name={field.name}
-                            ref={field.ref}
-                          />
-                          {error && (
-                            <p
-                              className="text-xs text-destructive"
-                              role="alert"
-                            >
-                              {error}
-                            </p>
-                          )}
-                        </div>
-                      )
-                    }}
+                    render={({ field }) => (
+                      <AddressInput
+                        field={field}
+                        error={
+                          errors.addresses?.[index]?.message ??
+                          externalAddressError(
+                            validationError,
+                            index,
+                            form.formState.dirtyFields.addresses?.[index],
+                          )
+                        }
+                      />
+                    )}
                   />
                   <Button
                     type="button"
