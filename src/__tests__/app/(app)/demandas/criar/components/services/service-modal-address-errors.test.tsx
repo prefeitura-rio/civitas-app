@@ -61,3 +61,21 @@ test.each(SERVICES)(
     expect(remaining).toHaveAttribute('aria-invalid', 'false')
   },
 )
+
+test.each(SERVICES)(
+  'em %s, o endereço com erro fica destacado até ser preenchido',
+  async (service) => {
+    renderModal(service)
+
+    const [invalid, valid] = screen.getAllByPlaceholderText('Endereço')
+    expect(invalid).toHaveAttribute('aria-invalid', 'true')
+    expect(invalid).toHaveClass('border-destructive')
+    expect(screen.getByRole('alert')).toHaveTextContent('Campo obrigatório')
+    expect(valid).toHaveAttribute('aria-invalid', 'false')
+
+    await userEvent.type(invalid, 'Rua A')
+
+    expect(invalid).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  },
+)
