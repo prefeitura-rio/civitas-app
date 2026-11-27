@@ -217,3 +217,24 @@ it('falha atrasada de um chamado trocado não desfaz o vínculo atual', async ()
   expect(result.current.getValues('linked_ticket_id')).toBe('ticket-b')
   expect(result.current.existingAttachments).toEqual([attachment('ticket-b-1')])
 })
+
+it.failing('expõe o erro do serviço aberto no modal', async () => {
+  const { result } = await renderController()
+
+  act(() => {
+    result.current.form.setError('image_search.0.addresses.0', {
+      message: 'Required',
+    })
+  })
+  expect(result.current.serviceModalValidationError).toBeUndefined()
+
+  act(() => {
+    result.current.openServiceModalForEdit('image_search', 0)
+  })
+
+  expect(result.current.serviceModalValidationError).toEqual({
+    path: ['addresses', '0'],
+    message: 'Required',
+    label: 'Busca por imagem 1 — Endereço 1: Campo obrigatório',
+  })
+})
