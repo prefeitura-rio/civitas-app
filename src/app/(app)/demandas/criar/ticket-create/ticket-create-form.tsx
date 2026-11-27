@@ -58,6 +58,7 @@ import styles from './ticket-create-form.module.css'
 import {
   getTicketCreateFormErrorMessage,
   getTicketCreateServiceItemError,
+  serviceItemErrorLabel,
 } from './ticket-create-form-errors'
 
 function FieldStringError({
@@ -942,10 +943,7 @@ export function TicketCreateForm() {
           <div className="mt-4 space-y-4">
             <ServiceList
               label="Busca por placa"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(vm.errors, 'plate_search', idx)
-                  ?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'plate_search')}
               fields={vm.buscaPorPlaca.fields}
               onRemove={vm.buscaPorPlaca.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('plate_search', idx)}
@@ -956,10 +954,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Busca por radar"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(vm.errors, 'radar_search', idx)
-                  ?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'radar_search')}
               fields={vm.buscaPorRadar.fields}
               onRemove={vm.buscaPorRadar.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('radar_search', idx)}
@@ -970,13 +965,10 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Cerco eletrônico"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(
-                  vm.errors,
-                  'electronic_fence',
-                  idx,
-                )?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(
+                vm.errors,
+                'electronic_fence',
+              )}
               fields={vm.cercoEletronico.fields}
               onRemove={vm.cercoEletronico.remove}
               onEdit={(idx) =>
@@ -989,10 +981,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Busca por imagem"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(vm.errors, 'image_search', idx)
-                  ?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'image_search')}
               fields={vm.buscaPorImagem.fields}
               onRemove={vm.buscaPorImagem.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('image_search', idx)}
@@ -1003,13 +992,10 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Placas correlatas"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(
-                  vm.errors,
-                  'correlated_plates',
-                  idx,
-                )?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(
+                vm.errors,
+                'correlated_plates',
+              )}
               fields={vm.placasCorrelatas.fields}
               onRemove={vm.placasCorrelatas.remove}
               onEdit={(idx) =>
@@ -1030,10 +1016,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Placas conjuntas"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(vm.errors, 'joint_plates', idx)
-                  ?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'joint_plates')}
               fields={vm.placasConjuntas.fields}
               onRemove={vm.placasConjuntas.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('joint_plates', idx)}
@@ -1052,13 +1035,10 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Reserva de imagem"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(
-                  vm.errors,
-                  'image_reservation',
-                  idx,
-                )?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(
+                vm.errors,
+                'image_reservation',
+              )}
               fields={vm.reservaDeImagem.fields}
               onRemove={vm.reservaDeImagem.remove}
               onEdit={(idx) =>
@@ -1071,13 +1051,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Análise de imagem"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(
-                  vm.errors,
-                  'image_analysis',
-                  idx,
-                )?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'image_analysis')}
               fields={vm.analiseDeImagem.fields}
               onRemove={vm.analiseDeImagem.remove}
               onEdit={(idx) =>
@@ -1090,9 +1064,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Outros"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(vm.errors, 'other', idx)?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'other')}
               fields={vm.other.fields}
               onRemove={vm.other.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('other', idx)}
@@ -1103,10 +1075,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Atlas Civitas"
-              errorAtIndex={(idx) =>
-                getTicketCreateServiceItemError(vm.errors, 'atlas_civitas', idx)
-                  ?.label
-              }
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'atlas_civitas')}
               fields={vm.atlasCivitas.fields}
               onRemove={vm.atlasCivitas.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('atlas_civitas', idx)}

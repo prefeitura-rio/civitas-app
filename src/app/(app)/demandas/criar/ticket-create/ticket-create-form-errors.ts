@@ -99,3 +99,8 @@ export function getTicketCreateServiceItemError(
     }),
   }
 }
+
+export function serviceItemErrorLabel(errors: FieldErrors, service: string) {
+  return (index: number) =>
+    getTicketCreateServiceItemError(errors, service, index)?.label
+}

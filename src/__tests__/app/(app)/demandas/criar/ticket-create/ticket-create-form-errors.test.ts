@@ -85,7 +85,7 @@ describe('serviceItemErrorLabel', () => {
     image_search: [undefined, { addresses: [{ message: 'Required' }] }],
   })
 
-  it.failing('devolve, por índice, o rótulo do erro do item do serviço', () => {
+  it('devolve, por índice, o rótulo do erro do item do serviço', () => {
     const labelAt = serviceItemErrorLabel(serviceErrors, 'image_search')
 
     expect(labelAt(0)).toBeUndefined()
