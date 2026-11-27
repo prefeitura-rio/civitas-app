@@ -45,14 +45,19 @@ const serviceLabels: Record<string, string> = {
   atlas_civitas: 'Atlas Civitas',
 }
 
-export function getTicketCreateFormErrorMessage(
-  errors: FieldErrors,
-): string | undefined {
-  const first = getFirstFormError(errors)
-  if (!first) return undefined
+export function localizeFormErrorMessage(message: string): string {
+  return /^required$/i.test(message) ? 'Campo obrigatório' : message
+}
 
+function formatFormError({
+  path,
+  message,
+}: {
+  path: string[]
+  message: string
+}): string {
   const parts: string[] = []
-  for (const segment of first.path) {
+  for (const segment of path) {
     if (/^\d+$/.test(segment)) {
       if (parts.length > 0) parts[parts.length - 1] += ` ${Number(segment) + 1}`
       continue
@@ -64,10 +69,15 @@ export function getTicketCreateFormErrorMessage(
     )
   }
 
-  const message = /^required$/i.test(first.message)
-    ? 'Campo obrigatório'
-    : first.message
-  return parts.length > 0 ? `${parts.join(' — ')}: ${message}` : message
+  const localized = localizeFormErrorMessage(message)
+  return parts.length > 0 ? `${parts.join(' — ')}: ${localized}` : localized
+}
+
+export function getTicketCreateFormErrorMessage(
+  errors: FieldErrors,
+): string | undefined {
+  const first = getFirstFormError(errors)
+  return first && formatFormError(first)
 }
 
 export function getTicketCreateServiceItemError(
@@ -81,10 +91,11 @@ export function getTicketCreateServiceItemError(
   const first = getFirstFormError(items[index] as FieldErrors)
   if (!first) return undefined
 
-  const label = getTicketCreateFormErrorMessage({
-    [service]: { [index]: items[index] },
-  } as FieldErrors)
-  if (!label) return undefined
-
-  return { ...first, label }
+  return {
+    ...first,
+    label: formatFormError({
+      path: [service, String(index), ...first.path],
+      message: first.message,
+    }),
+  }
 }
