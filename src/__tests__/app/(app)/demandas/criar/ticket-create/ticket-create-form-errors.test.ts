@@ -3,6 +3,7 @@ import type { FieldErrors } from 'react-hook-form'
 import {
   getTicketCreateFormErrorMessage,
   getTicketCreateServiceItemError,
+  serviceItemErrorLabel,
 } from '@/app/(app)/demandas/criar/ticket-create/ticket-create-form-errors'
 
 const errors = (value: unknown) => value as FieldErrors
@@ -76,5 +77,20 @@ describe('getTicketCreateServiceItemError', () => {
     expect(
       getTicketCreateServiceItemError(serviceErrors, service, index),
     ).toBeUndefined()
+  })
+})
+
+describe('serviceItemErrorLabel', () => {
+  const serviceErrors = errors({
+    image_search: [undefined, { addresses: [{ message: 'Required' }] }],
+  })
+
+  it.failing('devolve, por índice, o rótulo do erro do item do serviço', () => {
+    const labelAt = serviceItemErrorLabel(serviceErrors, 'image_search')
+
+    expect(labelAt(0)).toBeUndefined()
+    expect(labelAt(1)).toBe(
+      'Busca por imagem 2 — Endereço 1: Campo obrigatório',
+    )
   })
 })
