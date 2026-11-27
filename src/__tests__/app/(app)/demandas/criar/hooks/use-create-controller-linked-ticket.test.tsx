@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { AxiosHeaders, type AxiosResponse } from 'axios'
 import type { ReactNode } from 'react'
+import { toast } from 'sonner'
 
 import { useTicketCreateController } from '@/app/(app)/demandas/criar/hooks/use-create-controller'
 import { getTicketNatures } from '@/http/get-ticket-natures/get-ticket-natures'
@@ -164,5 +165,55 @@ it('resposta atrasada de outro chamado não sobrescreve o atual', async () => {
 
   expect(result.current.getValues('linked_ticket_id')).toBe('ticket-b')
   expect(result.current.getValues('requester.name')).toBe('B')
+  expect(result.current.existingAttachments).toEqual([attachment('ticket-b-1')])
+})
+
+it('falha ao buscar o chamado desfaz o vínculo e avisa', async () => {
+  jest.mocked(getTicketById).mockRejectedValue(new Error('500'))
+  jest.mocked(getTicketAttachments).mockResolvedValue([attachment('a-1')])
+  const { result } = await renderController()
+
+  await act(async () => {
+    await result.current
+      .applyAssociatedTicketFromSearch('ticket-a', 'A', 'LP')
+      .catch(() => undefined)
+  })
+
+  expect(toast.error).toHaveBeenCalled()
+  expect(result.current.getValues('linked_ticket_id')).toBeNull()
+  expect(result.current.selectedTicketLabel).toBe('')
+  expect(result.current.existingAttachments).toEqual([])
+})
+
+it('falha atrasada de um chamado trocado não desfaz o vínculo atual', async () => {
+  let failA!: (error: Error) => void
+  jest.mocked(getTicketById).mockImplementation((id: string) =>
+    id === 'ticket-a'
+      ? new Promise<TicketOut>((_resolve, reject) => {
+          failA = reject
+        })
+      : Promise.resolve(ticket(id, 'B')),
+  )
+  jest
+    .mocked(getTicketAttachments)
+    .mockImplementation(async (id: string) => [attachment(`${id}-1`)])
+  const { result } = await renderController()
+
+  let first: Promise<void> = Promise.resolve()
+  act(() => {
+    first = result.current
+      .applyAssociatedTicketFromSearch('ticket-a', 'A', 'LP')
+      .catch(() => undefined)
+  })
+  await act(async () => {
+    await result.current.applyAssociatedTicketFromSearch('ticket-b', 'B', 'LP')
+  })
+  await act(async () => {
+    failA(new Error('500'))
+    await first
+  })
+
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(result.current.getValues('linked_ticket_id')).toBe('ticket-b')
   expect(result.current.existingAttachments).toEqual([attachment('ticket-b-1')])
 })
