@@ -43,6 +43,7 @@ import {
   buildTicketCreatePayload,
   mapTicketOutToCreateForm,
 } from '../ticket-create/ticket-create.mapper'
+import { getConditionalFieldErrors } from '../ticket-create/ticket-create-conditional-fields'
 import { getTicketCreateServiceItemError } from '../ticket-create/ticket-create-form-errors'
 import {
   type TicketCreateForm,
@@ -156,17 +157,17 @@ export function useTicketCreateController() {
         context,
         options,
       )
-      if (!requesterEmailRequiredRef.current || values.requester?.email?.trim())
-        return result
+      const conditional = getConditionalFieldErrors(values, {
+        requesterEmailRequired: requesterEmailRequiredRef.current,
+      })
+      if (Object.keys(conditional).length === 0) return result
       const errors = result.errors as FieldErrors<TicketCreateForm>
       return {
         values: {},
         errors: {
           ...errors,
-          requester: {
-            ...errors.requester,
-            email: { type: 'required', message: 'Campo obrigatório' },
-          },
+          ...conditional,
+          requester: { ...errors.requester, ...conditional.requester },
         },
       }
     },
