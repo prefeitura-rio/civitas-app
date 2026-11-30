@@ -3,11 +3,11 @@ import type { FieldErrors } from 'react-hook-form'
 import { getFirstFormError } from '@/utils/form-errors'
 
 const fieldLabels: Record<string, string> = {
-  operation_id: 'Operação',
+  operation_id: 'Demandante',
   ticket_type_id: 'Tipo de demanda',
   nature_id: 'Natureza',
   team_id: 'Equipe',
-  requester: 'Solicitante',
+  requester: 'Requisitante',
   focal_points: 'Ponto focal',
   name: 'Nome',
   phone: 'Telefone',
