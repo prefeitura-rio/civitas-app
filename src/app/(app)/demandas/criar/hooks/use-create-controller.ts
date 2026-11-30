@@ -9,8 +9,8 @@ import {
 } from '@tanstack/react-query'
 import type { AxiosResponse } from 'axios'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { type FieldErrors, useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 
 import { useDebounce } from '@/components/custom/multiselect-with-search'
@@ -52,6 +52,7 @@ const OPERATION_SEARCH_PAGE_SIZE = 20
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
 const TICKET_TYPE_RESTRITA_LABEL = 'requisição restrita'
+const TICKET_TYPE_LEVANTAMENTO_PREVIO_LABEL = 'levantamento prévio'
 const TEAM_COORDENADORES_LABEL = 'coordenadores'
 
 function normalizeCatalogLabel(value: string) {
@@ -147,8 +148,28 @@ export function useTicketCreateController() {
     [],
   )
 
+  const requesterEmailRequiredRef = useRef(true)
   const form = useForm<TicketCreateForm>({
-    resolver: zodResolver(ticketCreateSchema),
+    resolver: async (values, context, options) => {
+      const result = await zodResolver(ticketCreateSchema)(
+        values,
+        context,
+        options,
+      )
+      if (!requesterEmailRequiredRef.current || values.requester?.email?.trim())
+        return result
+      const errors = result.errors as FieldErrors<TicketCreateForm>
+      return {
+        values: {},
+        errors: {
+          ...errors,
+          requester: {
+            ...errors.requester,
+            email: { type: 'required', message: 'Campo obrigatório' },
+          },
+        },
+      }
+    },
     defaultValues,
   })
 
@@ -436,6 +457,13 @@ export function useTicketCreateController() {
       : undefined
 
   const linkedTicketId = watch('linked_ticket_id')
+  const selectedTicketTypeName =
+    ticketTypes.find((type) => type.id === tipoChamadoId)?.name ?? ''
+  const requesterEmailRequired =
+    Boolean(associarChamadoIdOrNull(linkedTicketId)) ||
+    normalizeCatalogLabel(selectedTicketTypeName) !==
+      TICKET_TYPE_LEVANTAMENTO_PREVIO_LABEL
+  requesterEmailRequiredRef.current = requesterEmailRequired
   const existingAttachments =
     linkedAttachments && linkedAttachments.ticketId === linkedTicketId
       ? linkedAttachments.attachments
@@ -644,6 +672,7 @@ export function useTicketCreateController() {
     serviceModalOpen,
     serviceModalEditIndex,
     serviceModalValidationError,
+    requesterEmailRequired,
     ticketSearch,
     ticketPopoverOpen,
     selectedTicketLabel,

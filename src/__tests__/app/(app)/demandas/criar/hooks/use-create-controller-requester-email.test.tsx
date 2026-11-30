@@ -65,17 +65,14 @@ beforeEach(() => {
   jest.mocked(getTeamsList).mockResolvedValue(axiosResponse([]))
 })
 
-it.failing(
-  'levantamento prévio novo aceita requisitante sem e-mail',
-  async () => {
-    const { result } = await renderController()
+it('levantamento prévio novo aceita requisitante sem e-mail', async () => {
+  const { result } = await renderController()
 
-    expect(await emailErrorWith(result, { ticketTypeId: 'lp' })).toBeUndefined()
-    expect(result.current.requesterEmailRequired).toBe(false)
-  },
-)
+  expect(await emailErrorWith(result, { ticketTypeId: 'lp' })).toBeUndefined()
+  expect(result.current.requesterEmailRequired).toBe(false)
+})
 
-it.failing('demanda convencional exige o e-mail do requisitante', async () => {
+it('demanda convencional exige o e-mail do requisitante', async () => {
   const { result } = await renderController()
 
   expect(await emailErrorWith(result, { ticketTypeId: 'conv' })).toBe(
@@ -84,17 +81,14 @@ it.failing('demanda convencional exige o e-mail do requisitante', async () => {
   expect(result.current.requesterEmailRequired).toBe(true)
 })
 
-it.failing(
-  'converter um levantamento prévio exige o e-mail do requisitante',
-  async () => {
-    const { result } = await renderController()
+it('converter um levantamento prévio exige o e-mail do requisitante', async () => {
+  const { result } = await renderController()
 
-    expect(
-      await emailErrorWith(result, {
-        ticketTypeId: 'lp',
-        linkedTicketId: 't1',
-      }),
-    ).toBe('Campo obrigatório')
-    expect(result.current.requesterEmailRequired).toBe(true)
-  },
-)
+  expect(
+    await emailErrorWith(result, {
+      ticketTypeId: 'lp',
+      linkedTicketId: 't1',
+    }),
+  ).toBe('Campo obrigatório')
+  expect(result.current.requesterEmailRequired).toBe(true)
+})
