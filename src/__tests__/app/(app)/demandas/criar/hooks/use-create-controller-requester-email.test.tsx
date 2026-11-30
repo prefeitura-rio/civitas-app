@@ -92,3 +92,26 @@ it('converter um levantamento prévio exige o e-mail do requisitante', async () 
   ).toBe('Campo obrigatório')
   expect(result.current.requesterEmailRequired).toBe(true)
 })
+
+it.failing(
+  'validação do formulário aponta os campos de correspondência e de imprensa',
+  async () => {
+    const { result } = await renderController()
+
+    act(() => {
+      result.current.setValue('ticket_type_id', 'lp')
+      result.current.setValue('has_correspondence_address', true)
+      result.current.setValue('has_press_alias', true)
+    })
+    await act(async () => {
+      await result.current.trigger()
+    })
+
+    expect(result.current.errors.correspondence_street?.message).toBe(
+      'Campo obrigatório',
+    )
+    expect(result.current.errors.press_alias?.message).toBe(
+      'Informe o apelido ou o link da matéria',
+    )
+  },
+)
