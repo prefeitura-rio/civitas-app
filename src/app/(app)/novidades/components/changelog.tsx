@@ -23,48 +23,46 @@ export const changelog: Card[] = [
     subCards: [
       {
         tag: 'Alterado',
-        title: 'E-mail do requisitante no levantamento prévio',
+        title: 'E-mail no levantamento prévio',
         content: (
           <p>
-            O levantamento prévio pode ser cadastrado sem o e-mail do
-            requisitante. O e-mail passa a ser pedido na conversão para demanda
-            convencional, e a confirmação de recebimento, com o número da
-            demanda, é enviada a ele nesse momento.
+            Agora é possível cadastrar um levantamento prévio sem o e-mail do
+            requisitante. O e-mail só é pedido quando o levantamento vira
+            demanda, e é para esse endereço que vai a confirmação de recebimento
+            com o número da demanda.
           </p>
         ),
       },
       {
         tag: 'Adicionado',
-        title: 'Campos obrigatórios sinalizados',
+        title: 'Campos obrigatórios em destaque',
         content: (
           <p>
-            Na criação e na conversão de demandas, os campos obrigatórios agora
-            têm um asterisco. Ao salvar, todos os campos pendentes são apontados
-            de uma vez, inclusive o apelido na imprensa e o endereço de
-            correspondência quando essas opções estão ligadas.
+            Nas telas de criar e de converter demandas, os campos que precisam
+            ser preenchidos agora aparecem marcados com *. Ao salvar, o sistema
+            mostra de uma vez tudo o que ainda falta preencher.
           </p>
         ),
       },
       {
         tag: 'Corrigido',
-        title: 'Anexos na conversão de levantamento prévio',
+        title: 'Arquivos ao converter um levantamento prévio',
         content: (
           <p>
-            Ao converter uma demanda de levantamento prévio para convencional,
-            os arquivos já anexados a ela, inclusive os recebidos por e-mail,
-            agora aparecem no formulário. Não é mais preciso anexar um arquivo
-            novo para concluir a conversão.
+            Ao transformar um levantamento prévio em demanda, os arquivos que já
+            estavam anexados, inclusive os que chegaram por e-mail, aparecem no
+            formulário. Não é mais preciso anexar tudo de novo.
           </p>
         ),
       },
       {
         tag: 'Corrigido',
-        title: 'Endereços e erros na conversão de levantamento prévio',
+        title: 'Endereços e avisos ao converter um levantamento prévio',
         content: (
           <p>
             Os endereços dos serviços de imagem voltam a aparecer ao converter
-            ou reabrir uma demanda, e o aviso genérico &quot;Required&quot; deu
-            lugar à indicação do serviço e do campo a corrigir.
+            ou reabrir uma demanda. Quando falta alguma informação, o sistema
+            agora mostra qual serviço precisa ser corrigido.
           </p>
         ),
       },
