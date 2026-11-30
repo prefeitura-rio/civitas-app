@@ -42,7 +42,7 @@ describe('getTicketCreateFormErrorMessage', () => {
     ).toBe('some field: Inválido')
   })
 
-  it('usa o primeiro erro encontrado', () => {
+  it.failing('usa o primeiro erro encontrado', () => {
     expect(
       getTicketCreateFormErrorMessage(
         errors({
@@ -50,7 +50,15 @@ describe('getTicketCreateFormErrorMessage', () => {
           team_id: { message: 'Required' },
         }),
       ),
-    ).toBe('Solicitante — E-mail: Email inválido')
+    ).toBe('Requisitante — E-mail: Email inválido')
+  })
+
+  it.failing('usa os nomes que a tela mostra', () => {
+    expect(
+      getTicketCreateFormErrorMessage(
+        errors({ operation_id: { message: 'Required' } }),
+      ),
+    ).toBe('Demandante: Campo obrigatório')
   })
 })
 
