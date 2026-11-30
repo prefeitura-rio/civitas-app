@@ -162,13 +162,13 @@ export function useTicketCreateController() {
       })
       if (Object.keys(conditional).length === 0) return result
       const errors = result.errors as FieldErrors<TicketCreateForm>
+      const requester =
+        errors.requester || conditional.requester
+          ? { ...errors.requester, ...conditional.requester }
+          : undefined
       return {
         values: {},
-        errors: {
-          ...errors,
-          ...conditional,
-          requester: { ...errors.requester, ...conditional.requester },
-        },
+        errors: { ...errors, ...conditional, ...(requester && { requester }) },
       }
     },
     defaultValues,
