@@ -112,3 +112,23 @@ it('validação do formulário aponta os campos de correspondência e de imprens
     'Informe o apelido ou o link da matéria',
   )
 })
+
+it.failing(
+  'erro condicional fora do requisitante não marca o requisitante como inválido',
+  async () => {
+    const { result } = await renderController()
+
+    act(() => {
+      result.current.setValue('ticket_type_id', 'lp')
+      result.current.setValue('requester.name', 'Agente')
+      result.current.setValue('requester.phone', '21999999999')
+      result.current.setValue('has_correspondence_address', true)
+    })
+    await act(async () => {
+      await result.current.trigger()
+    })
+
+    expect(result.current.errors.correspondence_street).toBeDefined()
+    expect(result.current.errors.requester).toBeUndefined()
+  },
+)
