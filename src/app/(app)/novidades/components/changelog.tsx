@@ -59,22 +59,12 @@ export const changelog: Card[] = [
       },
       {
         tag: 'Corrigido',
-        title: 'Endereços dos serviços ao reabrir uma demanda',
+        title: 'Endereços e erros na conversão de levantamento prévio',
         content: (
           <p>
-            Os endereços cadastrados nos serviços voltam a aparecer nos campos
-            correspondentes ao reabrir uma demanda para edição.
-          </p>
-        ),
-      },
-      {
-        tag: 'Corrigido',
-        title: 'Indicação de erros nos serviços da demanda',
-        content: (
-          <p>
-            Serviços com campos pendentes agora são destacados na lista. Nas
-            buscas, reservas e análises de imagem, o endereço que precisa de
-            correção também é indicado ao abrir o serviço.
+            Os endereços dos serviços de imagem voltam a aparecer ao converter
+            ou reabrir uma demanda, e o aviso genérico &quot;Required&quot; deu
+            lugar à indicação do serviço e do campo a corrigir.
           </p>
         ),
       },
