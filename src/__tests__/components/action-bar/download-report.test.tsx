@@ -37,7 +37,7 @@ jest.mock('@/hooks/useQueries/useCollectionPoints', () => ({
         longitude: -43.1729,
         lastDetectionTime: '2024-01-15T10:00:00Z',
         activeInLast24Hours: true,
-        statusAtivo: 'ativo',
+        statusAtivo: true,
         totalDetections: 1,
         direction: null,
         lane: 'FX 01',
