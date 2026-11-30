@@ -499,6 +499,9 @@ export function TicketCreateForm() {
                     message={vm.errors.article_link?.message}
                   />
                 </div>
+                <p className="text-xs text-muted-foreground md:col-span-2">
+                  Preencha o apelido, o link da matéria ou os dois.
+                </p>
               </>
             )}
 
@@ -531,7 +534,10 @@ export function TicketCreateForm() {
             {vm.possuiEnderecoCorrespondencia && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(4.5rem,6rem)] md:col-span-2">
                 <div className="space-y-1.5">
-                  <Label className={styles.fieldLabel}>Bairro</Label>
+                  <Label className={styles.fieldLabel}>
+                    Bairro
+                    <RequiredMark />
+                  </Label>
                   <Input
                     className={`h-11 ${styles.inputBg}`}
                     disabled={fieldDisabled}
@@ -545,7 +551,10 @@ export function TicketCreateForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className={styles.fieldLabel}>Rua</Label>
+                  <Label className={styles.fieldLabel}>
+                    Rua
+                    <RequiredMark />
+                  </Label>
                   <Input
                     className={`h-11 ${styles.inputBg}`}
                     disabled={fieldDisabled}
@@ -559,7 +568,10 @@ export function TicketCreateForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className={styles.fieldLabel}>Número</Label>
+                  <Label className={styles.fieldLabel}>
+                    Número
+                    <RequiredMark />
+                  </Label>
                   <Input
                     className={`h-11 ${styles.inputBg}`}
                     disabled={fieldDisabled}

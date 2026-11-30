@@ -1117,6 +1117,9 @@ export function EmailToTicketView() {
                               message={vm.errors.article_link?.message}
                             />
                           </div>
+                          <p className="text-xs text-muted-foreground md:col-span-2">
+                            Preencha o apelido, o link da matéria ou os dois.
+                          </p>
                         </>
                       )}
 
@@ -1148,7 +1151,10 @@ export function EmailToTicketView() {
                       {vm.possuiEnderecoCorrespondencia && (
                         <div className="grid grid-cols-1 gap-3">
                           <div className="space-y-1.5">
-                            <Label className={styles.fieldLabel}>Bairro</Label>
+                            <Label className={styles.fieldLabel}>
+                              Bairro
+                              <RequiredMark />
+                            </Label>
                             <Input
                               className={`h-11 ${styles.inputBg}`}
                               disabled={vm.isLoading}
@@ -1164,7 +1170,10 @@ export function EmailToTicketView() {
                           </div>
 
                           <div className="space-y-1.5">
-                            <Label className={styles.fieldLabel}>Rua</Label>
+                            <Label className={styles.fieldLabel}>
+                              Rua
+                              <RequiredMark />
+                            </Label>
                             <Input
                               className={`h-11 ${styles.inputBg}`}
                               disabled={vm.isLoading}
@@ -1178,7 +1187,10 @@ export function EmailToTicketView() {
                           </div>
 
                           <div className="space-y-1.5">
-                            <Label className={styles.fieldLabel}>Número</Label>
+                            <Label className={styles.fieldLabel}>
+                              Número
+                              <RequiredMark />
+                            </Label>
                             <Input
                               className={`h-11 ${styles.inputBg}`}
                               disabled={vm.isLoading}
