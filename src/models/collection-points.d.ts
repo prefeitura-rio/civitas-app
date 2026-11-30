@@ -7,7 +7,7 @@ export type LprCollectionPoint = {
   sentido: string
   latitude: number
   longitude: number
-  status_ativo: string
+  status_ativo: boolean
   codigos_equipamento?: string[]
   datahora_ultima_leitura: string
   total_leituras: number
@@ -24,7 +24,7 @@ export type CollectionPoint = {
   location: string | null
   district: string | null
   direction: string | null
-  statusAtivo?: string
+  statusAtivo?: boolean
   lastDetectionTime: string | null
   totalDetections?: number
   activeInLast24Hours: boolean
