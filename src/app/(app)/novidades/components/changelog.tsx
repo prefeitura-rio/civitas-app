@@ -19,8 +19,32 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
-    title: '26 de Novembro de 2026',
+    title: '30 de Novembro de 2026',
     subCards: [
+      {
+        tag: 'Alterado',
+        title: 'E-mail do requisitante no levantamento prévio',
+        content: (
+          <p>
+            O levantamento prévio pode ser cadastrado sem o e-mail do
+            requisitante. O e-mail passa a ser pedido na conversão para demanda
+            convencional, e a confirmação de recebimento, com o número da
+            demanda, é enviada a ele nesse momento.
+          </p>
+        ),
+      },
+      {
+        tag: 'Adicionado',
+        title: 'Campos obrigatórios sinalizados',
+        content: (
+          <p>
+            Na criação e na conversão de demandas, os campos obrigatórios agora
+            têm um asterisco. Ao salvar, todos os campos pendentes são apontados
+            de uma vez, inclusive o apelido na imprensa e o endereço de
+            correspondência quando essas opções estão ligadas.
+          </p>
+        ),
+      },
       {
         tag: 'Corrigido',
         title: 'Anexos na conversão de levantamento prévio',
