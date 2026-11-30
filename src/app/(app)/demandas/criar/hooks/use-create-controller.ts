@@ -32,6 +32,7 @@ import {
 } from '@/http/tickets/ticket-attachments'
 import { getApiErrorMessage } from '@/utils/error-handlers'
 import { isAllowedTicketAttachment } from '@/utils/ticket-attachment-validation'
+import { isPreliminarySurveyTypeName } from '@/utils/ticket-types'
 
 import type {
   OpenServiceKey,
@@ -52,7 +53,6 @@ const OPERATION_SEARCH_PAGE_SIZE = 20
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
 const TICKET_TYPE_RESTRITA_LABEL = 'requisição restrita'
-const TICKET_TYPE_LEVANTAMENTO_PREVIO_LABEL = 'levantamento prévio'
 const TEAM_COORDENADORES_LABEL = 'coordenadores'
 
 function normalizeCatalogLabel(value: string) {
@@ -461,8 +461,7 @@ export function useTicketCreateController() {
     ticketTypes.find((type) => type.id === tipoChamadoId)?.name ?? ''
   const requesterEmailRequired =
     Boolean(associarChamadoIdOrNull(linkedTicketId)) ||
-    normalizeCatalogLabel(selectedTicketTypeName) !==
-      TICKET_TYPE_LEVANTAMENTO_PREVIO_LABEL
+    !isPreliminarySurveyTypeName(selectedTicketTypeName)
   requesterEmailRequiredRef.current = requesterEmailRequired
   const existingAttachments =
     linkedAttachments && linkedAttachments.ticketId === linkedTicketId

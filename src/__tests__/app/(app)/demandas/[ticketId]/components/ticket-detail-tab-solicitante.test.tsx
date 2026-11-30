@@ -17,14 +17,11 @@ const solicitante = {
 
 beforeEach(() => jest.clearAllMocks())
 
-it.failing(
-  'levantamento prévio sem e-mail abre a edição com o e-mail vazio',
-  () => {
-    expect(mapOutToDraft(solicitante).requester.email).toBe('')
-  },
-)
+it('levantamento prévio sem e-mail abre a edição com o e-mail vazio', () => {
+  expect(mapOutToDraft(solicitante).requester.email).toBe('')
+})
 
-it.failing('levantamento prévio salva o requisitante sem e-mail', () => {
+it('levantamento prévio salva o requisitante sem e-mail', () => {
   const payload = buildSolicitantePayload(mapOutToDraft(solicitante), {
     emailRequired: false,
   })
@@ -33,7 +30,7 @@ it.failing('levantamento prévio salva o requisitante sem e-mail', () => {
   expect(toast.error).not.toHaveBeenCalled()
 })
 
-it.failing('demais tipos continuam exigindo o e-mail do requisitante', () => {
+it('demais tipos continuam exigindo o e-mail do requisitante', () => {
   const payload = buildSolicitantePayload(mapOutToDraft(solicitante), {
     emailRequired: true,
   })

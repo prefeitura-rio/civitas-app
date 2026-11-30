@@ -7,7 +7,7 @@ export type TicketPriorityOut = 'URGENTE' | 'ALTA' | 'ROTINA'
 export type TicketRequesterOut = {
   name: string
   phone?: string | null
-  email: string
+  email: string | null
 }
 
 export type TicketFocalPointOut = {
