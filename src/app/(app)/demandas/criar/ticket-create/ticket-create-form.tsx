@@ -12,6 +12,7 @@ import {
 import { Controller } from 'react-hook-form'
 import { toast } from 'sonner'
 
+import { RequiredMark } from '@/components/custom/required-mark'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -281,7 +282,10 @@ export function TicketCreateForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Tipo de demanda</Label>
+              <Label className={styles.fieldLabel}>
+                Tipo de demanda
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="ticket_type_id"
@@ -404,7 +408,10 @@ export function TicketCreateForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Natureza</Label>
+              <Label className={styles.fieldLabel}>
+                Natureza
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="nature_id"
@@ -577,7 +584,10 @@ export function TicketCreateForm() {
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className="space-y-1.5">
-                <Label className={styles.fieldLabel}>Requisitante</Label>
+                <Label className={styles.fieldLabel}>
+                  Requisitante
+                  <RequiredMark />
+                </Label>
                 <Input
                   className={`h-11 ${styles.inputBg}`}
                   disabled={fieldDisabled}
@@ -591,7 +601,10 @@ export function TicketCreateForm() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className={styles.fieldLabel}>Telefone</Label>
+                <Label className={styles.fieldLabel}>
+                  Telefone
+                  <RequiredMark />
+                </Label>
                 <Controller
                   control={vm.control}
                   name="requester.phone"
@@ -624,7 +637,9 @@ export function TicketCreateForm() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className={styles.fieldLabel}>Email</Label>
+                <Label className={styles.fieldLabel}>
+                  Email{vm.requesterEmailRequired && <RequiredMark />}
+                </Label>
                 <div className={styles.inputWithIconRight}>
                   <Input
                     className="h-full min-h-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -644,7 +659,10 @@ export function TicketCreateForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Demandante</Label>
+              <Label className={styles.fieldLabel}>
+                Demandante
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="operation_id"
@@ -775,7 +793,10 @@ export function TicketCreateForm() {
                   className="grid grid-cols-1 gap-3 md:grid-cols-3"
                 >
                   <div className="space-y-1.5">
-                    <Label className={styles.fieldLabel}>Ponto focal</Label>
+                    <Label className={styles.fieldLabel}>
+                      Ponto focal
+                      <RequiredMark />
+                    </Label>
                     <Input
                       className={`h-11 ${styles.inputBg}`}
                       disabled={fieldDisabled}
@@ -789,7 +810,10 @@ export function TicketCreateForm() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className={styles.fieldLabel}>Telefone</Label>
+                    <Label className={styles.fieldLabel}>
+                      Telefone
+                      <RequiredMark />
+                    </Label>
                     <Controller
                       control={vm.control}
                       name={`focal_points.${idx}.phone`}
@@ -1092,7 +1116,10 @@ export function TicketCreateForm() {
         >
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Equipe</Label>
+              <Label className={styles.fieldLabel}>
+                Equipe
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="team_id"

@@ -24,6 +24,7 @@ import { Controller } from 'react-hook-form'
 import { toast } from 'sonner'
 
 import { canPreviewAttachment } from '@/app/(app)/demandas/utils/attachment-preview'
+import { RequiredMark } from '@/components/custom/required-mark'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -880,6 +881,7 @@ export function EmailToTicketView() {
                     <div className="space-y-1.5">
                       <Label className={styles.fieldLabel}>
                         Tipo de demanda
+                        <RequiredMark />
                       </Label>
                       <Controller
                         control={vm.control}
@@ -1021,7 +1023,10 @@ export function EmailToTicketView() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className={styles.fieldLabel}>Natureza</Label>
+                        <Label className={styles.fieldLabel}>
+                          Natureza
+                          <RequiredMark />
+                        </Label>
                         <Controller
                           control={vm.control}
                           name="nature_id"
@@ -1205,6 +1210,7 @@ export function EmailToTicketView() {
                         <div className="space-y-1.5">
                           <Label className={styles.fieldLabel}>
                             Requisitante
+                            <RequiredMark />
                           </Label>
                           <Input
                             className={`h-11 ${styles.inputBg}`}
@@ -1219,7 +1225,10 @@ export function EmailToTicketView() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label className={styles.fieldLabel}>Telefone</Label>
+                          <Label className={styles.fieldLabel}>
+                            Telefone
+                            <RequiredMark />
+                          </Label>
                           <Controller
                             control={vm.control}
                             name="requester.phone"
@@ -1252,7 +1261,9 @@ export function EmailToTicketView() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label className={styles.fieldLabel}>Email</Label>
+                          <Label className={styles.fieldLabel}>
+                            Email{vm.requesterEmailRequired && <RequiredMark />}
+                          </Label>
                           <div className={styles.inputWithIconRight}>
                             <Input
                               className="h-full min-h-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -1275,7 +1286,10 @@ export function EmailToTicketView() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className={styles.fieldLabel}>Demandante</Label>
+                        <Label className={styles.fieldLabel}>
+                          Demandante
+                          <RequiredMark />
+                        </Label>
                         <Controller
                           control={vm.control}
                           name="operation_id"
@@ -1429,6 +1443,7 @@ export function EmailToTicketView() {
                             <div className="space-y-1.5">
                               <Label className={styles.fieldLabel}>
                                 Ponto focal
+                                <RequiredMark />
                               </Label>
                               <Input
                                 className={`h-11 ${styles.inputBg}`}
@@ -1447,6 +1462,7 @@ export function EmailToTicketView() {
                             <div className="space-y-1.5">
                               <Label className={styles.fieldLabel}>
                                 Telefone
+                                <RequiredMark />
                               </Label>
                               <Controller
                                 control={vm.control}
@@ -1740,7 +1756,10 @@ export function EmailToTicketView() {
                   >
                     <div className="space-y-3">
                       <div className="space-y-1.5">
-                        <Label className={styles.fieldLabel}>Equipe</Label>
+                        <Label className={styles.fieldLabel}>
+                          Equipe
+                          <RequiredMark />
+                        </Label>
                         <Controller
                           control={vm.control}
                           name="team_id"
