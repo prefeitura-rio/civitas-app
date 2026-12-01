@@ -4,7 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronLeft, Plus, Trash, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { Controller, useForm } from 'react-hook-form'
+import {
+  Controller,
+  type ControllerRenderProps,
+  type FieldValues,
+  useForm,
+} from 'react-hook-form'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -36,6 +41,7 @@ import {
   SERVICE_CONFIG,
 } from '../../ticket-create/ticket-create.constant'
 import styles from '../../ticket-create/ticket-create-form.module.css'
+import { localizeFormErrorMessage } from '../../ticket-create/ticket-create-form-errors'
 import {
   serviceAnaliseDeImagemSchema,
   serviceAtlasCivitasSchema,
@@ -56,6 +62,7 @@ type Props = {
   serviceModalOpen: OpenServiceKey
   editIndex: number | null
   closeServiceModal: () => void
+  validationError?: { path: string[]; message: string }
 
   initialBuscaPorPlaca?: TicketCreateForm['plate_search'][number]
   initialBuscaPorRadar?: TicketCreateForm['radar_search'][number]
@@ -160,6 +167,7 @@ export function ServiceModal(props: Props) {
 
       {serviceModalOpen === 'image_search' && (
         <BuscaPorImagemForm
+          validationError={props.validationError}
           initialValue={props.initialBuscaPorImagem}
           editIndex={editIndex}
           onCancel={closeServiceModal}
@@ -190,6 +198,7 @@ export function ServiceModal(props: Props) {
 
       {serviceModalOpen === 'image_reservation' && (
         <ReservaImagemForm
+          validationError={props.validationError}
           initialValue={props.initialReservaImagem}
           editIndex={editIndex}
           onCancel={closeServiceModal}
@@ -200,6 +209,7 @@ export function ServiceModal(props: Props) {
 
       {serviceModalOpen === 'image_analysis' && (
         <AnaliseImagemForm
+          validationError={props.validationError}
           initialValue={props.initialAnaliseImagem}
           editIndex={editIndex}
           onCancel={closeServiceModal}
@@ -299,6 +309,52 @@ type SimpleFormProps<T> = {
   onCancel: () => void
   onSave: (value: T, editIndex: number | null) => void
   readOnly?: boolean
+  validationError?: { path: string[]; message: string }
+}
+
+function externalAddressError(
+  error: SimpleFormProps<unknown>['validationError'],
+  index: number,
+  isDirty: boolean | undefined,
+): string | undefined {
+  if (
+    isDirty ||
+    error?.path[0] !== 'addresses' ||
+    error.path[1] !== String(index)
+  ) {
+    return undefined
+  }
+  return localizeFormErrorMessage(error.message)
+}
+
+function AddressInput({
+  field,
+  error,
+}: {
+  field: Omit<ControllerRenderProps<FieldValues>, 'value'> & {
+    value: string | null | undefined
+  }
+  error: string | undefined
+}) {
+  return (
+    <div className="min-w-0 flex-1 space-y-1">
+      <Input
+        className={`h-11 w-full ${styles.inputBg} ${error ? 'border-destructive' : ''}`}
+        aria-invalid={Boolean(error)}
+        placeholder="Endereço"
+        value={field.value ?? ''}
+        onChange={field.onChange}
+        onBlur={field.onBlur}
+        name={field.name}
+        ref={field.ref}
+      />
+      {error && (
+        <p className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function normalizePlatesMaskedForBusca(
@@ -743,6 +799,7 @@ function BuscaPorImagemForm({
   onCancel,
   onSave,
   readOnly = false,
+  validationError,
 }: SimpleFormProps<TicketCreateForm['image_search'][number]>) {
   const form = useForm<TicketCreateForm['image_search'][number]>({
     resolver: zodResolver(serviceBuscaPorImagemSchema),
@@ -774,14 +831,17 @@ function BuscaPorImagemForm({
   const addresses = form.watch('addresses') ?? []
 
   const addAddress = () => {
-    form.setValue('addresses', [...addresses, ''], { shouldValidate: true })
+    form.setValue('addresses', [...addresses, ''], {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
   }
 
   const removeAddress = (index: number) => {
     form.setValue(
       'addresses',
       addresses.filter((_, i) => i !== index),
-      { shouldValidate: true },
+      { shouldValidate: true, shouldDirty: true },
     )
   }
 
@@ -825,14 +885,16 @@ function BuscaPorImagemForm({
                     control={form.control}
                     name={`addresses.${index}`}
                     render={({ field }) => (
-                      <Input
-                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
-                        placeholder="Endereço"
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
+                      <AddressInput
+                        field={field}
+                        error={
+                          errors.addresses?.[index]?.message ??
+                          externalAddressError(
+                            validationError,
+                            index,
+                            form.formState.dirtyFields.addresses?.[index],
+                          )
+                        }
                       />
                     )}
                   />
@@ -1133,6 +1195,7 @@ function ReservaImagemForm({
   onCancel,
   onSave,
   readOnly = false,
+  validationError,
 }: SimpleFormProps<TicketCreateForm['image_reservation'][number]>) {
   const form = useForm<TicketCreateForm['image_reservation'][number]>({
     resolver: zodResolver(serviceReservaDeImagemSchema),
@@ -1176,14 +1239,17 @@ function ReservaImagemForm({
   const addresses = form.watch('addresses') ?? []
 
   const addAddress = () => {
-    form.setValue('addresses', [...addresses, ''], { shouldValidate: true })
+    form.setValue('addresses', [...addresses, ''], {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
   }
 
   const removeAddress = (index: number) => {
     form.setValue(
       'addresses',
       addresses.filter((_, i) => i !== index),
-      { shouldValidate: true },
+      { shouldValidate: true, shouldDirty: true },
     )
   }
 
@@ -1240,14 +1306,16 @@ function ReservaImagemForm({
                     control={form.control}
                     name={`addresses.${index}`}
                     render={({ field }) => (
-                      <Input
-                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
-                        placeholder="Endereço"
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
+                      <AddressInput
+                        field={field}
+                        error={
+                          errors.addresses?.[index]?.message ??
+                          externalAddressError(
+                            validationError,
+                            index,
+                            form.formState.dirtyFields.addresses?.[index],
+                          )
+                        }
                       />
                     )}
                   />
@@ -1330,6 +1398,7 @@ function AnaliseImagemForm({
   onCancel,
   onSave,
   readOnly = false,
+  validationError,
 }: SimpleFormProps<TicketCreateForm['image_analysis'][number]>) {
   const form = useForm<TicketCreateForm['image_analysis'][number]>({
     resolver: zodResolver(serviceAnaliseDeImagemSchema),
@@ -1373,14 +1442,17 @@ function AnaliseImagemForm({
   const addresses = form.watch('addresses') ?? []
 
   const addAddress = () => {
-    form.setValue('addresses', [...addresses, ''], { shouldValidate: true })
+    form.setValue('addresses', [...addresses, ''], {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
   }
 
   const removeAddress = (index: number) => {
     form.setValue(
       'addresses',
       addresses.filter((_, i) => i !== index),
-      { shouldValidate: true },
+      { shouldValidate: true, shouldDirty: true },
     )
   }
 
@@ -1437,14 +1509,16 @@ function AnaliseImagemForm({
                     control={form.control}
                     name={`addresses.${index}`}
                     render={({ field }) => (
-                      <Input
-                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
-                        placeholder="Endereço"
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
+                      <AddressInput
+                        field={field}
+                        error={
+                          errors.addresses?.[index]?.message ??
+                          externalAddressError(
+                            validationError,
+                            index,
+                            form.formState.dirtyFields.addresses?.[index],
+                          )
+                        }
                       />
                     )}
                   />

@@ -49,6 +49,7 @@ import type { TicketDetailTabHandle } from './ticket-detail-tab-handle'
 
 type Props = {
   ticketId: string
+  requesterEmailRequired: boolean
 }
 
 const OPERATION_SEARCH_PAGE_SIZE = 20
@@ -59,13 +60,15 @@ function displayText(value?: string | null) {
   return t.length ? t : '—'
 }
 
-function mapOutToDraft(s: TicketSolicitanteOut): TicketSolicitanteUpsertIn {
+export function mapOutToDraft(
+  s: TicketSolicitanteOut,
+): TicketSolicitanteUpsertIn {
   return {
     operation_id: s.operation_id,
     requester: {
       name: s.requester.name,
       phone: s.requester.phone ?? null,
-      email: s.requester.email,
+      email: s.requester.email ?? '',
     },
     focal_points: s.focal_points.map((fp) => ({
       name: fp.name,
@@ -79,16 +82,17 @@ function emptyFocalRow(): TicketSolicitanteUpsertIn['focal_points'][number] {
   return { name: '', phone: null, email: null }
 }
 
-function buildSolicitantePayload(
+export function buildSolicitantePayload(
   draft: TicketSolicitanteUpsertIn,
+  { emailRequired }: { emailRequired: boolean },
 ): TicketSolicitanteUpsertIn | null {
   const nomeReq = draft.requester.name.trim()
-  const emailReq = draft.requester.email.trim()
+  const emailReq = (draft.requester.email ?? '').trim()
   if (nomeReq.length < 2) {
     toast.error('Informe o nome do requisitante (mínimo 2 caracteres).')
     return null
   }
-  if (!emailReq) {
+  if (!emailReq && emailRequired) {
     toast.error('Informe o e-mail do requisitante.')
     return null
   }
@@ -115,7 +119,7 @@ function buildSolicitantePayload(
     }
   }
 
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailReq)
+  const emailOk = !emailReq || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailReq)
   if (!emailOk) {
     toast.error('E-mail do requisitante inválido.')
     return null
@@ -128,7 +132,7 @@ function buildSolicitantePayload(
       phone: draft.requester.phone?.trim()
         ? draft.requester.phone.trim()
         : null,
-      email: emailReq,
+      email: emailReq || null,
     },
     focal_points: pontos,
   }
@@ -137,7 +141,10 @@ function buildSolicitantePayload(
 export const TicketDetailTabSolicitante = forwardRef<
   TicketDetailTabHandle,
   Props
->(function TicketDetailTabSolicitante({ ticketId }, ref) {
+>(function TicketDetailTabSolicitante(
+  { ticketId, requesterEmailRequired },
+  ref,
+) {
   const queryClient = useQueryClient()
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState<TicketSolicitanteUpsertIn | null>(null)
@@ -258,7 +265,9 @@ export const TicketDetailTabSolicitante = forwardRef<
   const saveDraft = useCallback(async (): Promise<boolean> => {
     const currentDraft = draftRef.current
     if (!currentDraft) return false
-    const payload = buildSolicitantePayload(currentDraft)
+    const payload = buildSolicitantePayload(currentDraft, {
+      emailRequired: requesterEmailRequired,
+    })
     if (!payload) return false
     try {
       await updateMutation.mutateAsync(payload)
@@ -561,7 +570,7 @@ export const TicketDetailTabSolicitante = forwardRef<
                   <input
                     className={`${styles.editableField} ${styles.solicitanteEditField}`}
                     type="email"
-                    value={d.requester.email}
+                    value={d.requester.email ?? ''}
                     onChange={(e) => setRequisitante({ email: e.target.value })}
                     autoComplete="email"
                   />
