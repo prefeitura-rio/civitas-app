@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { Tooltip } from '@/components/custom/tooltip'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogClose,
@@ -55,6 +56,7 @@ export function DownloadReportDialog() {
   const [showPlacasConjuntas, setShowPlacasConjuntas] = useState(false)
   const [showTendencias, setShowTendencias] = useState(false)
   const [fileType, setFileType] = useState<FileType>(FileType.PDF)
+  const [analisesAprofundadas, setAnalisesAprofundadas] = useState(true)
   const { vehicle, isPending: isPendingVehicle } = useReportVehicle(
     formattedSearchParams.plate,
     open && fileType === FileType.CSV,
@@ -68,6 +70,7 @@ export function DownloadReportDialog() {
     setShowPlacasConjuntas(false)
     setShowTendencias(false)
     setFileType(FileType.PDF)
+    setAnalisesAprofundadas(true)
   }, [open])
 
   return (
@@ -167,6 +170,55 @@ export function DownloadReportDialog() {
                   </div>
                 </RadioGroup>
               </div>
+              {formType === 'tendencias' && (
+                <div className="space-y-2">
+                  <Label>Análises incluídas:</Label>
+                  <p className="text-xs text-muted-foreground">
+                    O Quadro Resumo traz os principais achados de todas as
+                    análises. As aprofundadas acrescentam as seções 3 a 5 e
+                    deixam o relatório mais longo.
+                  </p>
+                  <label className="flex items-start gap-3 rounded-md border p-3">
+                    <Checkbox
+                      id="analises-padrao"
+                      checked
+                      disabled
+                      className="mt-0.5"
+                    />
+                    <span className="space-y-1">
+                      <span className="block text-sm font-medium">
+                        Análises padrão
+                      </span>
+                      <span className="block text-xs text-foreground opacity-80">
+                        Onde e quando o veículo é normalmente detectado: locais,
+                        dias e horários de maior detecção e a distribuição das
+                        detecções ao longo do período (seções 1 e 2). Sempre
+                        incluídas.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3">
+                    <Checkbox
+                      id="analises-aprofundadas"
+                      checked={analisesAprofundadas}
+                      onCheckedChange={(value) =>
+                        setAnalisesAprofundadas(Boolean(value))
+                      }
+                      className="mt-0.5"
+                    />
+                    <span className="space-y-1">
+                      <span className="block text-sm font-medium">
+                        Análises aprofundadas
+                      </span>
+                      <span className="block text-xs text-foreground opacity-80">
+                        Locais de interesse, fluxos de deslocamento e locais de
+                        permanência: hiatos de atividade, viagens inferidas e
+                        possíveis permanências (seções 3 a 5).
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
               {formType === 'placas conjuntas' && (
                 <>
                   <div className="space-y-2">
@@ -366,6 +418,7 @@ export function DownloadReportDialog() {
         <TrendsReportDownloadProgressAlert
           open={showTendencias}
           setOpen={setOpen}
+          analisesAprofundadas={analisesAprofundadas}
         />
       )}
     </>

@@ -146,6 +146,7 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
         plate: 'ABC1D23',
         startTime: '2026-03-01T00:00:00Z',
         endTime: '2026-03-10T23:59:59Z',
+        analisesAprofundadas: true,
       })
     })
 
@@ -185,5 +186,42 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
         ),
       ).not.toBeInTheDocument()
     })
+  })
+
+  it('gera sem as análises aprofundadas quando elas são desmarcadas', async () => {
+    ;(generateTrendsPDFReport as jest.Mock).mockResolvedValue({
+      blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+      filename: '20261201.120000000.pdf',
+    })
+
+    render(<DownloadReportDialog />, { wrapper: createWrapper() })
+
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
+    const padrao = screen.getByRole('checkbox', { name: /Análises padrão/ })
+    const aprofundadas = screen.getByRole('checkbox', {
+      name: /Análises aprofundadas/,
+    })
+    expect(padrao).toBeChecked()
+    expect(padrao).toBeDisabled()
+    expect(aprofundadas).toBeChecked()
+    fireEvent.click(aprofundadas)
+    expect(aprofundadas).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: /gerar relatório/i }))
+
+    await waitFor(() => {
+      expect(generateTrendsPDFReport).toHaveBeenCalledWith(
+        expect.objectContaining({ analisesAprofundadas: false }),
+      )
+    })
+  })
+
+  it('mostra as análises incluídas só para o relatório de tendências', () => {
+    render(<DownloadReportDialog />, { wrapper: createWrapper() })
+
+    fireEvent.click(screen.getByRole('button'))
+    expect(screen.queryByText('Análises incluídas:')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
+    expect(screen.getByText('Análises incluídas:')).toBeInTheDocument()
   })
 })

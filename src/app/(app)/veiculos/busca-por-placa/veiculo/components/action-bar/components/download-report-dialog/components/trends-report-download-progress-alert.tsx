@@ -16,11 +16,13 @@ import { downloadFile } from '@/utils/download-file'
 interface TrendsReportDownloadProgressAlertProps {
   open: boolean
   setOpen: (open: boolean) => void
+  analisesAprofundadas: boolean
 }
 
 export default function TrendsReportDownloadProgressAlert({
   open,
   setOpen,
+  analisesAprofundadas,
 }: TrendsReportDownloadProgressAlertProps) {
   const { formattedSearchParams } = useCarPathsSearchParams()
   if (!formattedSearchParams)
@@ -32,6 +34,7 @@ export default function TrendsReportDownloadProgressAlert({
         plate: formattedSearchParams.plate,
         startTime: formattedSearchParams.from,
         endTime: formattedSearchParams.to,
+        analisesAprofundadas,
       }),
     onSuccess: (result) => {
       downloadFile(result.blob, result.filename)
