@@ -34,10 +34,10 @@ export const changelog: Card[] = [
               na lista oficial de pontos de coleta ao salvar.
             </p>
             <p>
-              No levantamento prévio tudo continua opcional. Ao converter em
-              demanda ou ao criar uma demanda Convencional ou Requisição
-              Restrita, é preciso informar o período e pelo menos um
-              equipamento.
+              Como nos outros serviços, esses campos podem ficar em branco ao
+              criar ou converter a demanda. Para marcar a busca por radar como
+              concluída, é preciso informar o período, pelo menos um equipamento
+              e a orientação.
             </p>
             <p>
               O campo &quot;Endereço do radar&quot; saiu. Os equipamentos
