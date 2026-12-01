@@ -31,7 +31,7 @@ function renderRadarModal(serviceParamsRequired: boolean) {
   return onSave
 }
 
-it.failing('mostra o rótulo do período uma única vez', () => {
+it('mostra o rótulo do período uma única vez', () => {
   renderRadarModal(false)
 
   expect(screen.getAllByText(/Período da busca/)).toHaveLength(1)

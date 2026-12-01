@@ -24,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { RADAR_SEARCH_MIN_DATE } from '@/utils/radar-search-period'
 import { formatCPF, maskPlateBR } from '@/utils/string-formatters'
 
 import {
@@ -587,9 +588,6 @@ function BuscaPorRadarForm({
         <div className={styles.serviceModalBody}>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>
-                Período da busca {paramsRequired && <RequiredMark />}
-              </Label>
               <PeriodFieldsCalendarStyle
                 startValue={form.watch('period_start') ?? ''}
                 endValue={form.watch('period_end') ?? ''}
@@ -600,6 +598,8 @@ function BuscaPorRadarForm({
                   form.setValue('period_end', value, { shouldValidate: true })
                 }
                 disabled={readOnly}
+                minDate={RADAR_SEARCH_MIN_DATE}
+                required={paramsRequired}
               />
               {(errors.period_start?.message || errors.period_end?.message) && (
                 <p className="text-xs text-destructive">

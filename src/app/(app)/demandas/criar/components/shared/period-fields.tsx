@@ -1,5 +1,6 @@
 import type { SetStateAction } from 'react'
 
+import { RequiredMark } from '@/components/custom/required-mark'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Label } from '@/components/ui/label'
 
@@ -11,6 +12,8 @@ type BaseProps = {
   onChangeStart: (value: string) => void
   onChangeEnd: (value: string) => void
   disabled?: boolean
+  minDate?: Date
+  required?: boolean
 }
 
 function stringToDateValue(value: string | null | undefined): Date | undefined {
@@ -35,13 +38,17 @@ function SearchPeriodDateTimeFields({
   onChangeStart,
   onChangeEnd,
   disabled = false,
+  minDate,
+  required = false,
 }: BaseProps) {
   const startDate = stringToDateValue(startValue)
   const endDate = stringToDateValue(endValue)
 
   return (
     <div className="w-full min-w-0 space-y-1.5">
-      <Label className={styles.fieldLabel}>Período da busca</Label>
+      <Label className={styles.fieldLabel}>
+        Período da busca {required && <RequiredMark />}
+      </Label>
       <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
         <DatePicker
           type="datetime-local"
@@ -60,6 +67,7 @@ function SearchPeriodDateTimeFields({
             onChangeStart(nextStart)
             if (nextEnd !== endValue) onChangeEnd(nextEnd)
           }}
+          fromDate={minDate}
           toDate={endDate}
           timePickerDisableFuture={false}
           disabled={disabled}
@@ -84,7 +92,7 @@ function SearchPeriodDateTimeFields({
             if (nextStart !== startValue) onChangeStart(nextStart)
             onChangeEnd(nextEnd)
           }}
-          fromDate={startDate}
+          fromDate={startDate ?? minDate}
           timePickerDisableFuture={false}
           disabled={disabled}
           placeholder="Fim"
@@ -120,6 +128,8 @@ export function PeriodFieldsCalendarStyle({
   onChangeStart,
   onChangeEnd,
   disabled = false,
+  minDate,
+  required = false,
 }: BaseProps) {
   return (
     <SearchPeriodDateTimeFields
@@ -128,6 +138,8 @@ export function PeriodFieldsCalendarStyle({
       onChangeStart={onChangeStart}
       onChangeEnd={onChangeEnd}
       disabled={disabled}
+      minDate={minDate}
+      required={required}
     />
   )
 }

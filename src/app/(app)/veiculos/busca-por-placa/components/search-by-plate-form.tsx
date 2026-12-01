@@ -14,6 +14,7 @@ import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
 import { useMap } from '@/hooks/useContexts/use-map-context'
 import { useCarPathsSearchParams } from '@/hooks/useParams/useCarPathsSearchParams'
+import { RADAR_SEARCH_MIN_DATE } from '@/utils/radar-search-period'
 import { toQueryParams } from '@/utils/to-query-params'
 import { dateRangeSchema, requiredPlateHintSchema } from '@/utils/zod-schemas'
 
@@ -108,7 +109,7 @@ export function SearchByPlateForm() {
                         field.onChange(newDate)
                       }
                     }}
-                    fromDate={new Date(2024, 5, 1)}
+                    fromDate={RADAR_SEARCH_MIN_DATE}
                     toDate={dateValues?.to || new Date()}
                     className="w-full"
                   />
@@ -136,7 +137,7 @@ export function SearchByPlateForm() {
                         field.onChange(newDate)
                       }
                     }}
-                    fromDate={dateValues?.from || new Date(2024, 5, 1)}
+                    fromDate={dateValues?.from || RADAR_SEARCH_MIN_DATE}
                     toDate={new Date()}
                     className="w-full"
                   />

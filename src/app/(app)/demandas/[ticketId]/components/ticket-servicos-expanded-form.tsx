@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { TicketDetection } from '@/http/tickets/get-ticket-by-id'
 import type { TicketServicosOut } from '@/http/tickets/ticket-servicos'
+import { RADAR_SEARCH_MIN_DATE } from '@/utils/radar-search-period'
 import { formatCPF, maskPlateBR } from '@/utils/string-formatters'
 
 import styles from '../ticket-detail.module.css'
@@ -74,11 +75,13 @@ function ServicosSearchPeriodInputs({
   periodEnd,
   readOnly,
   onPatch,
+  minDate,
 }: {
   periodStart: string | null | undefined
   periodEnd: string | null | undefined
   readOnly?: boolean
   onPatch: (next: ServicosPeriodPatch) => void
+  minDate?: Date
 }) {
   const startDate = isoToDateValue(periodStart)
   const endDate = isoToDateValue(periodEnd)
@@ -102,6 +105,7 @@ function ServicosSearchPeriodInputs({
           }
           onPatch({ period_start: newPeriodStart, period_end: nextPeriodEnd })
         }}
+        fromDate={minDate}
         toDate={endDate}
         timePickerDisableFuture={false}
         disabled={readOnly}
@@ -124,7 +128,7 @@ function ServicosSearchPeriodInputs({
           }
           onPatch({ period_start: nextPeriodStart, period_end: newPeriodEnd })
         }}
-        fromDate={startDate}
+        fromDate={startDate ?? minDate}
         timePickerDisableFuture={false}
         disabled={readOnly}
         placeholder="Fim"
@@ -281,6 +285,7 @@ export function ServicosExpandedForm({
           <div className={styles.servicosFieldBlock}>
             <span className={styles.servicosFieldLabel}>Período da busca</span>
             <ServicosSearchPeriodInputs
+              minDate={RADAR_SEARCH_MIN_DATE}
               periodStart={item.period_start}
               periodEnd={item.period_end}
               readOnly={readOnly}
