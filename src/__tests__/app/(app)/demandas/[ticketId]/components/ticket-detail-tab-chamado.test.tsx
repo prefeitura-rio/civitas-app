@@ -22,17 +22,14 @@ function draft(overrides: Partial<TicketFichaUpdateIn> = {}) {
 
 beforeEach(() => jest.clearAllMocks())
 
-it.failing(
-  'apelido na imprensa ligado sem apelido nem link não chega a salvar',
-  () => {
-    expect(buildChamadoPayload(draft())).toBeNull()
-    expect(toast.error).toHaveBeenCalledWith(
-      'Informe o apelido na imprensa ou o link da matéria.',
-    )
-  },
-)
+it('apelido na imprensa ligado sem apelido nem link não chega a salvar', () => {
+  expect(buildChamadoPayload(draft())).toBeNull()
+  expect(toast.error).toHaveBeenCalledWith(
+    'Informe o apelido na imprensa ou o link da matéria.',
+  )
+})
 
-it.failing('apelido na imprensa ligado com o link basta', () => {
+it('apelido na imprensa ligado com o link basta', () => {
   expect(
     buildChamadoPayload(draft({ article_link: 'https://a.b/c' }))?.article_link,
   ).toBe('https://a.b/c')

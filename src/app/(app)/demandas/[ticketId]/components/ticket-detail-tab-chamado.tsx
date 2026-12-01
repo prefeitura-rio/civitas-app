@@ -117,7 +117,7 @@ function normalizeHttpUrl(raw: string): string | null {
   return null
 }
 
-function buildChamadoPayload(
+export function buildChamadoPayload(
   draft: TicketFichaUpdateIn,
 ): TicketFichaUpdateIn | null {
   if (!draft.ticket_type_id?.trim()) {
@@ -155,6 +155,11 @@ function buildChamadoPayload(
       return null
     }
     linkOut = normalized
+  }
+
+  if (draft.has_press_alias && !apelido && !linkOut) {
+    toast.error('Informe o apelido na imprensa ou o link da matéria.')
+    return null
   }
 
   const numeroSei = draft.sei_process_number?.trim() ?? ''
