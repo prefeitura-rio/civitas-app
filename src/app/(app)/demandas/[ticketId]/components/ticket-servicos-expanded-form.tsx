@@ -322,6 +322,8 @@ export function ServicosExpandedForm({
           <div className={styles.servicosFieldBlock}>
             <CollectionPointPickerField
               label="Equipamentos"
+              labelClassName={styles.servicosFieldLabel}
+              showSelectedList
               value={item.collection_point_ids ?? []}
               onChange={(ids) =>
                 patch((n) => {

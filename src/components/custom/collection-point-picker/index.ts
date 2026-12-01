@@ -14,3 +14,4 @@ export {
   optionsFromCollectionPointIds,
   sortCollectionPoints,
 } from './collection-point-picker-utils'
+export { CollectionPointSelectedList } from './collection-point-selected-list'
