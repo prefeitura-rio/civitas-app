@@ -8,13 +8,15 @@ import {
   radarSearchSchema,
 } from '@/app/(app)/veiculos/components/validationSchemas'
 import type { CollectionPoint } from '@/models/entities'
+import {
+  RADAR_SEARCH_MAX_PERIOD_MS as FIVE_HOURS_MS,
+  RADAR_SEARCH_MIN_DATE as MIN_DATE,
+} from '@/utils/radar-search-period'
 import { toQueryParams } from '@/utils/to-query-params'
 
 import { useRadarSync } from './useRadarSync'
 import { useTimeValidation } from './useTimeValidation'
 
-const FIVE_HOURS_MS = 5 * 60 * 60 * 1000
-const MIN_DATE = new Date(2024, 5, 1)
 const MAX_DATE = new Date()
 
 interface UseRadarSearchFormProps {
