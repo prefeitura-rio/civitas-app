@@ -17,6 +17,7 @@ export type PublicEnvKey =
   | 'MAPBOX_ACCESS_TOKEN'
   | 'ENABLE_CHAMADOS'
   | 'ENABLE_IMPERSONATION'
+  | 'ENABLE_TRENDS_REPORT'
   | 'APP_URL'
 
 declare global {

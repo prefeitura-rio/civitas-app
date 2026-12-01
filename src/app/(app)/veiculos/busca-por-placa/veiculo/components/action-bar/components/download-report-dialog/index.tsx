@@ -17,6 +17,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Slider } from '@/components/ui/slider'
+import { config } from '@/config'
 import { useMap } from '@/hooks/useContexts/use-map-context'
 import { useCarPathsSearchParams } from '@/hooks/useParams/useCarPathsSearchParams'
 import { useCollectionPoints } from '@/hooks/useQueries/useCollectionPoints'
@@ -123,10 +124,14 @@ export function DownloadReportDialog() {
                       Relatório de Placas Conjuntas
                     </Label>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="tendencias" id="tendencias" />
-                    <Label htmlFor="tendencias">Relatório de Tendências</Label>
-                  </div>
+                  {config.enableTrendsReport && (
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="tendencias" id="tendencias" />
+                      <Label htmlFor="tendencias">
+                        Relatório de Tendências
+                      </Label>
+                    </div>
+                  )}
                 </RadioGroup>
               </div>
               <div className="flex gap-2">
@@ -357,10 +362,12 @@ export function DownloadReportDialog() {
         fileType={fileType}
         vehicle={vehicle}
       />
-      <TrendsReportDownloadProgressAlert
-        open={showTendencias}
-        setOpen={setOpen}
-      />
+      {config.enableTrendsReport && (
+        <TrendsReportDownloadProgressAlert
+          open={showTendencias}
+          setOpen={setOpen}
+        />
+      )}
     </>
   )
 }

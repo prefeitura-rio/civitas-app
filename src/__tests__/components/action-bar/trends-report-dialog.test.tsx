@@ -5,6 +5,13 @@ import { DownloadReportDialog } from '@/app/(app)/veiculos/busca-por-placa/veicu
 import { generateTrendsPDFReport } from '@/http/cars/trends/generate-trends-pdf-report'
 import { downloadFile } from '@/utils/download-file'
 
+const mockConfig = { enableTrendsReport: true }
+jest.mock('@/config', () => ({
+  get config() {
+    return mockConfig
+  },
+}))
+
 jest.mock('@/hooks/useContexts/use-map-context', () => ({
   useMap: () => ({
     layers: {
@@ -79,6 +86,21 @@ const createWrapper = () => {
 describe('DownloadReportDialog - Relatório de Tendências', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockConfig.enableTrendsReport = true
+  })
+
+  it('esconde Relatório de Tendências quando a feature flag está desligada', () => {
+    mockConfig.enableTrendsReport = false
+    render(<DownloadReportDialog />, { wrapper: createWrapper() })
+
+    fireEvent.click(screen.getByRole('button'))
+
+    expect(
+      screen.getByLabelText('Relatório de Placas Conjuntas'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('Relatório de Tendências'),
+    ).not.toBeInTheDocument()
   })
 
   it('exibe Relatório de Tendências junto com Pontos de Detecção e Placas Conjuntas e trava formato em PDF', () => {
