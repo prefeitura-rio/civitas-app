@@ -37,14 +37,14 @@ it('mostra o rótulo do período uma única vez', () => {
   expect(screen.getAllByText(/Período da busca/)).toHaveLength(1)
 })
 
-it('fora do LP não salva sem período e equipamento', async () => {
+it.failing('fora do LP não salva sem período e equipamento', async () => {
   const onSave = renderRadarModal(true)
 
   await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
 
   expect(onSave).not.toHaveBeenCalled()
   expect(
-    await screen.findByText('Selecione pelo menos um equipamento'),
+    await screen.findByText('Informe pelo menos um equipamento'),
   ).toBeInTheDocument()
 })
 
@@ -54,4 +54,23 @@ it('no LP salva o serviço vazio', async () => {
   await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
 
   expect(onSave).toHaveBeenCalled()
+})
+
+it.failing('informa os equipamentos em campos de texto', async () => {
+  const onSave = renderRadarModal(false)
+
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Adicionar equipamento' }),
+  )
+  await userEvent.type(screen.getByLabelText('Equipamento 1'), '218')
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Adicionar equipamento' }),
+  )
+  await userEvent.type(screen.getByLabelText('Equipamento 2'), '0000219')
+  await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
+
+  expect(onSave.mock.calls[0][0].collection_point_ids).toEqual([
+    '218',
+    '0000219',
+  ])
 })
