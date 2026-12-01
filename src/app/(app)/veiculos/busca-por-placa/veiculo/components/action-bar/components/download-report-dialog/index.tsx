@@ -25,6 +25,7 @@ import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { formatReportVehicle } from '@/utils/vehicle-prf'
 
 import JointPlatesReportDownloadProgressAlert from './components/joint-plates-report-download-progress-alert'
+import TrendsReportDownloadProgressAlert from './components/trends-report-download-progress-alert'
 import { TripsReportDialogContent } from './components/trips-report-dialog-content'
 
 enum FileType {
@@ -44,13 +45,14 @@ export function DownloadReportDialog() {
   const { data: radars, isLoading: isLoadingRadars } = useCollectionPoints()
 
   const [open, setOpen] = useState(false)
-  const [formType, setFormType] = useState<'viagens' | 'placas conjuntas'>(
-    'viagens',
-  )
+  const [formType, setFormType] = useState<
+    'viagens' | 'placas conjuntas' | 'tendencias'
+  >('viagens')
   const [nMinutes, setNMinutes] = useState(1)
   const [nPlates, setNPlates] = useState(10)
   const [showViagens, setShowViagens] = useState(false)
   const [showPlacasConjuntas, setShowPlacasConjuntas] = useState(false)
+  const [showTendencias, setShowTendencias] = useState(false)
   const [fileType, setFileType] = useState<FileType>(FileType.PDF)
   const { vehicle, isPending: isPendingVehicle } = useReportVehicle(
     formattedSearchParams.plate,
@@ -63,6 +65,7 @@ export function DownloadReportDialog() {
     setNPlates(10)
     setShowViagens(false)
     setShowPlacasConjuntas(false)
+    setShowTendencias(false)
     setFileType(FileType.PDF)
   }, [open])
 
@@ -84,7 +87,7 @@ export function DownloadReportDialog() {
             </DialogTrigger>
           </span>
         </Tooltip>
-        {!showViagens && !showPlacasConjuntas && (
+        {!showViagens && !showPlacasConjuntas && !showTendencias && (
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Relatórios</DialogTitle>
@@ -95,10 +98,15 @@ export function DownloadReportDialog() {
                 <Label>Tipo:</Label>
                 <RadioGroup
                   defaultValue="viagens"
+                  value={formType}
                   className="pl-4"
-                  onValueChange={(value) =>
-                    setFormType(value as typeof formType)
-                  }
+                  onValueChange={(value) => {
+                    const nextType = value as typeof formType
+                    setFormType(nextType)
+                    if (nextType === 'tendencias') {
+                      setFileType(FileType.PDF)
+                    }
+                  }}
                 >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="viagens" id="viagens" />
@@ -114,6 +122,10 @@ export function DownloadReportDialog() {
                     <Label htmlFor="placas conjuntas">
                       Relatório de Placas Conjuntas
                     </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="tendencias" id="tendencias" />
+                    <Label htmlFor="tendencias">Relatório de Tendências</Label>
                   </div>
                 </RadioGroup>
               </div>
@@ -132,8 +144,19 @@ export function DownloadReportDialog() {
                     </Label>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <RadioGroupItem value={FileType.CSV} id={FileType.CSV} />
-                    <Label htmlFor={FileType.CSV} className="cursor-pointer">
+                    <RadioGroupItem
+                      value={FileType.CSV}
+                      id={FileType.CSV}
+                      disabled={formType === 'tendencias'}
+                    />
+                    <Label
+                      htmlFor={FileType.CSV}
+                      className={
+                        formType === 'tendencias'
+                          ? 'cursor-not-allowed text-muted-foreground'
+                          : 'cursor-pointer'
+                      }
+                    >
                       CSV
                     </Label>
                   </div>
@@ -312,8 +335,10 @@ export function DownloadReportDialog() {
                         },
                       )
                     }
-                  } else {
+                  } else if (formType === 'placas conjuntas') {
                     setShowPlacasConjuntas(true)
+                  } else {
+                    setShowTendencias(true)
                   }
                 }}
               >
@@ -331,6 +356,10 @@ export function DownloadReportDialog() {
         nPlates={nPlates}
         fileType={fileType}
         vehicle={vehicle}
+      />
+      <TrendsReportDownloadProgressAlert
+        open={showTendencias}
+        setOpen={setOpen}
       />
     </>
   )
