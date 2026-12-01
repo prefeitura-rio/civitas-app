@@ -97,7 +97,7 @@ export function completionErrorsForServiceRow(
       if (!filledText(item.period_end)) {
         out.period_end = SERVICO_CAMPO_OBRIGATORIO
       }
-      if (!item.collection_point_ids?.length) {
+      if (!item.collection_point_ids?.some((id) => id.trim())) {
         out.collection_point_ids = SERVICO_CAMPO_OBRIGATORIO
       }
       if (item.completed && !filledText(item.orientation)) {

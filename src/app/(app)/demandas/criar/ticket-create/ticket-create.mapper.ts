@@ -94,7 +94,9 @@ export function buildTicketCreatePayload(
       period_start: toIsoDateTime(item.period_start),
       period_end: toIsoDateTime(item.period_end),
       plate: plateToPayload(item.plate),
-      collection_point_ids: item.collection_point_ids ?? [],
+      collection_point_ids: (item.collection_point_ids ?? [])
+        .map((id) => id.trim())
+        .filter(Boolean),
       orientation: emptyToNull(item.orientation),
     })),
 

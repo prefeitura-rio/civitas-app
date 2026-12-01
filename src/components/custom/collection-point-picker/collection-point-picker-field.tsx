@@ -1,7 +1,5 @@
 'use client'
 
-import type { ReactNode } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 
@@ -9,7 +7,7 @@ import { CollectionPointPickerDialog } from './collection-point-picker-dialog'
 import { useCollectionPointPickerState } from './use-collection-point-picker-state'
 
 export interface CollectionPointPickerFieldProps {
-  label?: ReactNode
+  label?: string
   description?: string
   value: string[]
   onChange: (ids: string[]) => void

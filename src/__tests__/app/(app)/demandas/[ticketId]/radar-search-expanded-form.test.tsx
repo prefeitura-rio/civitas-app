@@ -4,10 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { ServicosExpandedForm } from '@/app/(app)/demandas/[ticketId]/components/ticket-servicos-expanded-form'
 import { normalizeTicketServicosOut } from '@/http/tickets/ticket-servicos'
 
-jest.mock('@/components/custom/collection-point-picker', () => ({
-  CollectionPointPickerField: () => null,
-}))
-
 const draft = normalizeTicketServicosOut({
   radar_search: [
     {
@@ -22,7 +18,7 @@ const draft = normalizeTicketServicosOut({
   ],
 } as never)
 
-it.failing('mostra e edita os equipamentos em campos de texto', async () => {
+it('mostra e edita os equipamentos em campos de texto', async () => {
   const onChange = jest.fn()
   render(
     <ServicosExpandedForm

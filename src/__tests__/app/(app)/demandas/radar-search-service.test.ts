@@ -41,7 +41,7 @@ function createForm(radarSearch: unknown[]) {
 }
 
 describe('Busca por radar: formulário de criação e conversão', () => {
-  it.failing('fora do LP exige período e pelo menos um equipamento', () => {
+  it('fora do LP exige período e pelo menos um equipamento', () => {
     const errors = getConditionalFieldErrors(
       createForm([{ plate: 'ABC1D23', collection_point_ids: [] }]),
       { requesterEmailRequired: true, serviceParamsRequired: true },

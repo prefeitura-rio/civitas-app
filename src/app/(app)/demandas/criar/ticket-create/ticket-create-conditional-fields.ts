@@ -6,8 +6,11 @@ const REQUIRED = { type: 'required', message: 'Campo obrigatório' } as const
 
 export const COLLECTION_POINT_REQUIRED = {
   type: 'required',
-  message: 'Selecione pelo menos um equipamento',
+  message: 'Informe pelo menos um equipamento',
 } as const
+
+export const hasCollectionPoint = (ids: string[] | null | undefined) =>
+  Boolean(ids?.some((id) => id.trim()))
 
 const isBlank = (value: string | null | undefined) => !value?.trim()
 
@@ -49,7 +52,7 @@ export function getConditionalFieldErrors(
       const itemErrors: Record<string, typeof REQUIRED | object> = {}
       if (isBlank(item.period_start)) itemErrors.period_start = REQUIRED
       if (isBlank(item.period_end)) itemErrors.period_end = REQUIRED
-      if (!item.collection_point_ids?.length)
+      if (!hasCollectionPoint(item.collection_point_ids))
         itemErrors.collection_point_ids = COLLECTION_POINT_REQUIRED
       return Object.keys(itemErrors).length ? itemErrors : undefined
     })

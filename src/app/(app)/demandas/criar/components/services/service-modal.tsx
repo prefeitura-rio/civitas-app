@@ -11,7 +11,6 @@ import {
   useForm,
 } from 'react-hook-form'
 
-import { CollectionPointPickerField } from '@/components/custom/collection-point-picker'
 import { RequiredMark } from '@/components/custom/required-mark'
 import { Button } from '@/components/ui/button'
 import {
@@ -43,7 +42,10 @@ import {
   type OpenServiceKey,
   SERVICE_CONFIG,
 } from '../../ticket-create/ticket-create.constant'
-import { COLLECTION_POINT_REQUIRED } from '../../ticket-create/ticket-create-conditional-fields'
+import {
+  COLLECTION_POINT_REQUIRED,
+  hasCollectionPoint,
+} from '../../ticket-create/ticket-create-conditional-fields'
 import styles from '../../ticket-create/ticket-create-form.module.css'
 import { localizeFormErrorMessage } from '../../ticket-create/ticket-create-form-errors'
 import {
@@ -556,7 +558,7 @@ function BuscaPorRadarForm({
       const missing: Record<string, { type: string; message: string }> = {}
       if (!values.period_start) missing.period_start = REQUIRED_FIELD
       if (!values.period_end) missing.period_end = REQUIRED_FIELD
-      if (!values.collection_point_ids?.length)
+      if (!hasCollectionPoint(values.collection_point_ids))
         missing.collection_point_ids = COLLECTION_POINT_REQUIRED
       if (Object.keys(missing).length === 0) return result
       return { values: {}, errors: { ...missing, ...result.errors } }
@@ -571,6 +573,20 @@ function BuscaPorRadarForm({
   const {
     formState: { errors },
   } = form
+
+  const collectionPointIds = form.watch('collection_point_ids') ?? []
+
+  const addCollectionPoint = () => {
+    form.setValue('collection_point_ids', [...collectionPointIds, ''])
+  }
+
+  const removeCollectionPoint = (index: number) => {
+    form.setValue(
+      'collection_point_ids',
+      collectionPointIds.filter((_, i) => i !== index),
+      { shouldValidate: true },
+    )
+  }
 
   return (
     <form
@@ -628,30 +644,58 @@ function BuscaPorRadarForm({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Controller
-                control={form.control}
-                name="collection_point_ids"
-                render={({ field }) => (
-                  <CollectionPointPickerField
-                    label={
-                      <>Equipamentos {paramsRequired && <RequiredMark />}</>
-                    }
-                    value={field.value ?? []}
-                    onChange={(ids) =>
-                      form.setValue('collection_point_ids', ids, {
-                        shouldValidate: true,
-                      })
-                    }
-                    disabled={readOnly}
+            <div className="space-y-2">
+              <Label className={styles.fieldLabel}>
+                Equipamentos {paramsRequired && <RequiredMark />}
+              </Label>
+              {collectionPointIds.map((_, index) => (
+                <div key={index} className="flex gap-2">
+                  <Controller
+                    control={form.control}
+                    name={`collection_point_ids.${index}`}
+                    render={({ field }) => (
+                      <Input
+                        aria-label={`Equipamento ${index + 1}`}
+                        inputMode="numeric"
+                        maxLength={7}
+                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
+                        value={field.value ?? ''}
+                        onChange={(e) =>
+                          field.onChange(e.target.value.replace(/\D/g, ''))
+                        }
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                      />
+                    )}
                   />
-                )}
-              />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-11 w-11 shrink-0 p-0"
+                    onClick={() => removeCollectionPoint(index)}
+                    title="Remover equipamento"
+                    aria-label="Remover equipamento"
+                  >
+                    <Trash className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
               {errors.collection_point_ids?.message && (
                 <p className="text-xs text-destructive">
                   {errors.collection_point_ids.message}
                 </p>
               )}
+              <div className="flex flex-col items-end">
+                <button
+                  type="button"
+                  onClick={addCollectionPoint}
+                  className={styles.addPointFocalButton}
+                >
+                  <Plus className="h-5 w-5 shrink-0" aria-hidden />
+                  Adicionar equipamento
+                </button>
+              </div>
             </div>
 
             <div className="space-y-1.5">

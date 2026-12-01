@@ -1361,7 +1361,9 @@ export function TicketCreateForm() {
         onSaveBuscaPorRadar={(value, editIndex) => {
           const normalized = {
             plate: nullIfEmpty(value.plate),
-            collection_point_ids: value.collection_point_ids ?? [],
+            collection_point_ids: (value.collection_point_ids ?? [])
+              .map((id) => id.trim())
+              .filter(Boolean),
             period_start: nullIfEmpty(value.period_start),
             period_end: nullIfEmpty(value.period_end),
             orientation: nullIfEmpty(value.orientation),

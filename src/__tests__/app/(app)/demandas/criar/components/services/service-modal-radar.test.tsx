@@ -3,10 +3,6 @@ import userEvent from '@testing-library/user-event'
 
 import { ServiceModal } from '@/app/(app)/demandas/criar/components/services/service-modal'
 
-jest.mock('@/components/custom/collection-point-picker', () => ({
-  CollectionPointPickerField: () => null,
-}))
-
 function renderRadarModal(serviceParamsRequired: boolean) {
   const onSave = jest.fn()
   render(
@@ -37,7 +33,7 @@ it('mostra o rótulo do período uma única vez', () => {
   expect(screen.getAllByText(/Período da busca/)).toHaveLength(1)
 })
 
-it.failing('fora do LP não salva sem período e equipamento', async () => {
+it('fora do LP não salva sem período e equipamento', async () => {
   const onSave = renderRadarModal(true)
 
   await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
@@ -56,7 +52,7 @@ it('no LP salva o serviço vazio', async () => {
   expect(onSave).toHaveBeenCalled()
 })
 
-it.failing('informa os equipamentos em campos de texto', async () => {
+it('informa os equipamentos em campos de texto', async () => {
   const onSave = renderRadarModal(false)
 
   await userEvent.click(

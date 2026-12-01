@@ -10,7 +10,6 @@ import {
 } from 'react'
 
 import type { OpenServiceKey } from '@/app/(app)/demandas/criar/ticket-create/ticket-create.constant'
-import { CollectionPointPickerField } from '@/components/custom/collection-point-picker'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
@@ -320,19 +319,73 @@ export function ServicosExpandedForm({
             />
           </div>
           <div className={styles.servicosFieldBlock}>
-            <CollectionPointPickerField
-              label="Equipamentos"
-              value={item.collection_point_ids ?? []}
-              onChange={(ids) =>
-                patch((n) => {
-                  n.radar_search[index] = {
-                    ...n.radar_search[index],
-                    collection_point_ids: ids,
-                  }
-                })
-              }
-              disabled={readOnly}
-            />
+            <span className={styles.servicosFieldLabel}>Equipamentos</span>
+            <div className={styles.servicosStack}>
+              {(item.collection_point_ids ?? []).map((code, ci) => (
+                <div key={ci} className={styles.servicosPlateRow}>
+                  <Input
+                    aria-label={`Equipamento ${ci + 1}`}
+                    inputMode="numeric"
+                    maxLength={7}
+                    className={`${styles.servicosInput} ${styles.servicosPlateInput}`}
+                    value={code}
+                    onChange={(e) =>
+                      patch((n) => {
+                        const ids = [
+                          ...(n.radar_search[index].collection_point_ids ?? []),
+                        ]
+                        ids[ci] = e.target.value.replace(/\D/g, '')
+                        n.radar_search[index] = {
+                          ...n.radar_search[index],
+                          collection_point_ids: ids,
+                        }
+                      })
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className={styles.servicosIconBtn}
+                    aria-label="Remover equipamento"
+                    title="Remover equipamento"
+                    onClick={() =>
+                      patch((n) => {
+                        n.radar_search[index] = {
+                          ...n.radar_search[index],
+                          collection_point_ids: (
+                            n.radar_search[index].collection_point_ids ?? []
+                          ).filter((_, i) => i !== ci),
+                        }
+                      })
+                    }
+                  >
+                    <Trash className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={styles.servicosAddLineBtn}
+                aria-label="Adicionar equipamento"
+                title="Adicionar equipamento"
+                onClick={() =>
+                  patch((n) => {
+                    n.radar_search[index] = {
+                      ...n.radar_search[index],
+                      collection_point_ids: [
+                        ...(n.radar_search[index].collection_point_ids ?? []),
+                        '',
+                      ],
+                    }
+                  })
+                }
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
             {fieldErrors?.collection_point_ids ? (
               <p className="text-xs text-destructive">
                 {fieldErrors.collection_point_ids}

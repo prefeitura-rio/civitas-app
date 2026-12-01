@@ -141,7 +141,9 @@ export function ticketServicosToReplacePayload(
       period_start: strOrNull(x.period_start as string | null | undefined),
       period_end: strOrNull(x.period_end as string | null | undefined),
       plate: strOrNull(unmaskPlateBR(x.plate ?? '')),
-      collection_point_ids: x.collection_point_ids ?? [],
+      collection_point_ids: (x.collection_point_ids ?? [])
+        .map((id) => id.trim())
+        .filter(Boolean),
       orientation: strOrNull(x.orientation),
     })),
     electronic_fence: n.electronic_fence.map((x) => ({

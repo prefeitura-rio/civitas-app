@@ -5,10 +5,6 @@ import { ServiceList } from '@/app/(app)/demandas/criar/components/services/serv
 import { ServiceModal } from '@/app/(app)/demandas/criar/components/services/service-modal'
 import { getTicketCreateServiceItemError } from '@/app/(app)/demandas/criar/ticket-create/ticket-create-form-errors'
 
-jest.mock('@/components/custom/collection-point-picker', () => ({
-  CollectionPointPickerField: () => null,
-}))
-
 const errors = {
   image_search: [{ addresses: [{ message: 'Required' }] }],
 } as unknown as FieldErrors
