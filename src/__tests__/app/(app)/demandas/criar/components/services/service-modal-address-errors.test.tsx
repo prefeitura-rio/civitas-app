@@ -5,6 +5,10 @@ import type { FieldErrors } from 'react-hook-form'
 import { ServiceModal } from '@/app/(app)/demandas/criar/components/services/service-modal'
 import { getTicketCreateServiceItemError } from '@/app/(app)/demandas/criar/ticket-create/ticket-create-form-errors'
 
+jest.mock('@/components/custom/collection-point-picker', () => ({
+  CollectionPointPickerField: () => null,
+}))
+
 const SERVICES = [
   'image_search',
   'image_reservation',

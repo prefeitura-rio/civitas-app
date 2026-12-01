@@ -2114,6 +2114,7 @@ export function EmailToTicketView() {
         serviceModalOpen={vm.serviceModalOpen}
         editIndex={vm.serviceModalEditIndex}
         validationError={vm.serviceModalValidationError}
+        serviceParamsRequired={vm.requesterEmailRequired}
         closeServiceModal={vm.closeServiceModal}
         initialBuscaPorPlaca={initialBuscaPorPlaca}
         initialBuscaPorRadar={initialBuscaPorRadar}
@@ -2142,9 +2143,8 @@ export function EmailToTicketView() {
         }}
         onSaveBuscaPorRadar={(value, editIndex) => {
           const normalized = {
-            plates: (value.plates ?? [])
-              .map((p) => p.trim())
-              .filter((p) => p.length > 0),
+            plate: nullIfEmpty(value.plate),
+            collection_point_ids: value.collection_point_ids ?? [],
             period_start: nullIfEmpty(value.period_start),
             period_end: nullIfEmpty(value.period_end),
             orientation: nullIfEmpty(value.orientation),

@@ -11,6 +11,8 @@ import {
   useForm,
 } from 'react-hook-form'
 
+import { CollectionPointPickerField } from '@/components/custom/collection-point-picker'
+import { RequiredMark } from '@/components/custom/required-mark'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -40,6 +42,7 @@ import {
   type OpenServiceKey,
   SERVICE_CONFIG,
 } from '../../ticket-create/ticket-create.constant'
+import { COLLECTION_POINT_REQUIRED } from '../../ticket-create/ticket-create-conditional-fields'
 import styles from '../../ticket-create/ticket-create-form.module.css'
 import { localizeFormErrorMessage } from '../../ticket-create/ticket-create-form-errors'
 import {
@@ -120,6 +123,8 @@ type Props = {
   variant?: 'dialog' | 'drawer'
   /** Somente leitura (ex.: chamado associado no cadastro manual). */
   readOnly?: boolean
+  /** Fora do levantamento prévio (ou na conversão) os parâmetros da busca por radar são obrigatórios. */
+  serviceParamsRequired?: boolean
 }
 
 export function ServiceModal(props: Props) {
@@ -152,6 +157,7 @@ export function ServiceModal(props: Props) {
           onCancel={closeServiceModal}
           onSave={props.onSaveBuscaPorRadar}
           readOnly={readOnly}
+          paramsRequired={props.serviceParamsRequired}
         />
       )}
 
@@ -303,6 +309,8 @@ export function ServiceModal(props: Props) {
   )
 }
 
+const REQUIRED_FIELD = { type: 'required', message: 'Campo obrigatório' }
+
 type SimpleFormProps<T> = {
   initialValue?: T
   editIndex: number | null
@@ -366,13 +374,11 @@ function normalizePlatesMaskedForBusca(
   }
 }
 
-function normalizePlatesMaskedForRadar(
-  initial: ReturnType<typeof normalizeBuscaPorRadarForForm>,
+function normalizeRadarForForm(
+  initialValue?: TicketCreateForm['radar_search'][number],
 ) {
-  return {
-    ...initial,
-    plates: initial.plates.map((p) => maskPlateBR(p)),
-  }
+  const value = normalizeBuscaPorRadarForForm(initialValue)
+  return { ...value, plate: value.plate ? maskPlateBR(value.plate) : null }
 }
 
 function normalizePlatesMaskedForCerco(
@@ -534,39 +540,36 @@ function BuscaPorRadarForm({
   onCancel,
   onSave,
   readOnly = false,
-}: SimpleFormProps<TicketCreateForm['radar_search'][number]>) {
+  paramsRequired = false,
+}: SimpleFormProps<TicketCreateForm['radar_search'][number]> & {
+  paramsRequired?: boolean
+}) {
   const form = useForm<TicketCreateForm['radar_search'][number]>({
-    resolver: zodResolver(serviceBuscaPorRadarSchema),
-    defaultValues: normalizePlatesMaskedForRadar(
-      normalizeBuscaPorRadarForForm(initialValue),
-    ),
+    resolver: async (values, context, options) => {
+      const result = await zodResolver(serviceBuscaPorRadarSchema)(
+        values,
+        context,
+        options,
+      )
+      if (!paramsRequired) return result
+      const missing: Record<string, { type: string; message: string }> = {}
+      if (!values.period_start) missing.period_start = REQUIRED_FIELD
+      if (!values.period_end) missing.period_end = REQUIRED_FIELD
+      if (!values.collection_point_ids?.length)
+        missing.collection_point_ids = COLLECTION_POINT_REQUIRED
+      if (Object.keys(missing).length === 0) return result
+      return { values: {}, errors: { ...missing, ...result.errors } }
+    },
+    defaultValues: normalizeRadarForForm(initialValue),
   })
 
   useEffect(() => {
-    form.reset(
-      normalizePlatesMaskedForRadar(
-        normalizeBuscaPorRadarForForm(initialValue),
-      ),
-    )
+    form.reset(normalizeRadarForForm(initialValue))
   }, [initialValue, form])
 
   const {
     formState: { errors },
   } = form
-
-  const plates = form.watch('plates') ?? []
-
-  const addPlate = () => {
-    form.setValue('plates', [...plates, ''], { shouldValidate: true })
-  }
-
-  const removePlate = (index: number) => {
-    form.setValue(
-      'plates',
-      plates.filter((_, i) => i !== index),
-      { shouldValidate: true },
-    )
-  }
 
   return (
     <form
@@ -583,22 +586,73 @@ function BuscaPorRadarForm({
       >
         <div className={styles.serviceModalBody}>
           <div className="space-y-3">
-            <PeriodFieldsCalendarStyle
-              startValue={form.watch('period_start') ?? ''}
-              endValue={form.watch('period_end') ?? ''}
-              onChangeStart={(value) =>
-                form.setValue('period_start', value, { shouldValidate: true })
-              }
-              onChangeEnd={(value) =>
-                form.setValue('period_end', value, { shouldValidate: true })
-              }
-              disabled={readOnly}
-            />
-            {(errors.period_start?.message || errors.period_end?.message) && (
-              <p className="text-xs text-destructive">
-                {errors.period_start?.message || errors.period_end?.message}
-              </p>
-            )}
+            <div className="space-y-1.5">
+              <Label className={styles.fieldLabel}>
+                Período da busca {paramsRequired && <RequiredMark />}
+              </Label>
+              <PeriodFieldsCalendarStyle
+                startValue={form.watch('period_start') ?? ''}
+                endValue={form.watch('period_end') ?? ''}
+                onChangeStart={(value) =>
+                  form.setValue('period_start', value, { shouldValidate: true })
+                }
+                onChangeEnd={(value) =>
+                  form.setValue('period_end', value, { shouldValidate: true })
+                }
+                disabled={readOnly}
+              />
+              {(errors.period_start?.message || errors.period_end?.message) && (
+                <p className="text-xs text-destructive">
+                  {errors.period_start?.message || errors.period_end?.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className={styles.fieldLabel}>Placa do veículo</Label>
+              <Controller
+                control={form.control}
+                name="plate"
+                render={({ field }) => (
+                  <Input
+                    className={`h-11 ${styles.inputBg}`}
+                    value={field.value ?? ''}
+                    onChange={(e) =>
+                      field.onChange(maskPlateBR(e.target.value))
+                    }
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                )}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Controller
+                control={form.control}
+                name="collection_point_ids"
+                render={({ field }) => (
+                  <CollectionPointPickerField
+                    label={
+                      <>Equipamentos {paramsRequired && <RequiredMark />}</>
+                    }
+                    value={field.value ?? []}
+                    onChange={(ids) =>
+                      form.setValue('collection_point_ids', ids, {
+                        shouldValidate: true,
+                      })
+                    }
+                    disabled={readOnly}
+                  />
+                )}
+              />
+              {errors.collection_point_ids?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.collection_point_ids.message}
+                </p>
+              )}
+            </div>
 
             <div className="space-y-1.5">
               <Label className={styles.fieldLabel}>Orientação</Label>
@@ -611,54 +665,6 @@ function BuscaPorRadarForm({
                   {errors.orientation.message}
                 </p>
               )}
-            </div>
-
-            <div className="space-y-2">
-              <Label className={styles.fieldLabel}>Placas do veículo</Label>
-              {plates.map((_, index) => (
-                <div key={index} className="flex gap-2">
-                  <Controller
-                    control={form.control}
-                    name={`plates.${index}`}
-                    render={({ field }) => (
-                      <Input
-                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
-                        value={field.value ?? ''}
-                        onChange={(e) =>
-                          field.onChange(maskPlateBR(e.target.value))
-                        }
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    )}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-11 w-11 shrink-0 p-0"
-                    onClick={() => removePlate(index)}
-                    title="Remover placa"
-                  >
-                    <Trash className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              {errors.plates?.message && (
-                <p className="text-xs text-destructive">
-                  {errors.plates.message}
-                </p>
-              )}
-              <div className="flex flex-col items-end">
-                <button
-                  type="button"
-                  onClick={addPlate}
-                  className={styles.addPointFocalButton}
-                >
-                  <Plus className="h-5 w-5 shrink-0" aria-hidden />
-                  Adicionar placa
-                </button>
-              </div>
             </div>
           </div>
         </div>

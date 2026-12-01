@@ -91,12 +91,10 @@ export function buildTicketCreatePayload(
     })),
 
     radar_search: data.radar_search.map((item) => ({
-      plates: (item.plates ?? [])
-        .map((p) => plateToPayload(p))
-        .filter((p): p is string => p != null),
       period_start: toIsoDateTime(item.period_start),
       period_end: toIsoDateTime(item.period_end),
-      radar_address: null,
+      plate: plateToPayload(item.plate),
+      collection_point_ids: item.collection_point_ids ?? [],
       orientation: emptyToNull(item.orientation),
     })),
 
@@ -232,9 +230,10 @@ export function mapTicketOutToCreateForm(
       period_end: isoToDatetimeLocal(s.period_end),
     })),
     radar_search: (ticket.radar_search ?? []).map((s) => ({
-      plates: (s.plates ?? []).map((p) => p.plate).filter((p) => p?.trim()),
       period_start: isoToDatetimeLocal(s.period_start),
       period_end: isoToDatetimeLocal(s.period_end),
+      plate: s.plate ?? null,
+      collection_point_ids: s.collection_point_ids ?? [],
       orientation: s.orientation ?? null,
     })),
     electronic_fence: (ticket.electronic_fence ?? []).map((s) => ({

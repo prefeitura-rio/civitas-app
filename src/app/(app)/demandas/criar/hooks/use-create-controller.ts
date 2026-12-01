@@ -72,6 +72,14 @@ function isConvencionalTicketType(ticketTypeName: string | null | undefined) {
   return (ticketTypeName ?? '').trim().toLowerCase() === 'convencional'
 }
 
+function mergeItemErrors<T>(zodErrors: T | undefined, extra: T): T {
+  if (!Array.isArray(zodErrors) || !Array.isArray(extra)) return extra
+  const length = Math.max(zodErrors.length, extra.length)
+  return Array.from({ length }, (_, i) =>
+    zodErrors[i] || extra[i] ? { ...zodErrors[i], ...extra[i] } : undefined,
+  ) as T
+}
+
 export function useTicketCreateController() {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -159,6 +167,7 @@ export function useTicketCreateController() {
       )
       const conditional = getConditionalFieldErrors(values, {
         requesterEmailRequired: requesterEmailRequiredRef.current,
+        serviceParamsRequired: requesterEmailRequiredRef.current,
       })
       if (Object.keys(conditional).length === 0) return result
       const errors = result.errors as FieldErrors<TicketCreateForm>
@@ -166,9 +175,17 @@ export function useTicketCreateController() {
         errors.requester || conditional.requester
           ? { ...errors.requester, ...conditional.requester }
           : undefined
+      const radarSearch = conditional.radar_search
+        ? mergeItemErrors(errors.radar_search, conditional.radar_search)
+        : undefined
       return {
         values: {},
-        errors: { ...errors, ...conditional, ...(requester && { requester }) },
+        errors: {
+          ...errors,
+          ...conditional,
+          ...(requester && { requester }),
+          ...(radarSearch && { radar_search: radarSearch }),
+        },
       }
     },
     defaultValues,

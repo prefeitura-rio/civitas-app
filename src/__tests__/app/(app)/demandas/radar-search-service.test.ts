@@ -24,13 +24,24 @@ function createForm(radarSearch: unknown[]) {
   return {
     has_press_alias: false,
     has_correspondence_address: false,
+    nature_id: 'natureza',
     requester: { name: 'Agente', phone: '21999999999', email: 'a@b.com' },
+    focal_points: [],
+    plate_search: [],
     radar_search: radarSearch,
+    electronic_fence: [],
+    image_search: [],
+    correlated_plates: [],
+    joint_plates: [],
+    image_reservation: [],
+    image_analysis: [],
+    other: [],
+    atlas_civitas: [],
   } as unknown as TicketCreateForm
 }
 
 describe('Busca por radar: formulário de criação e conversão', () => {
-  it.failing('fora do LP exige período e pelo menos um equipamento', () => {
+  it('fora do LP exige período e pelo menos um equipamento', () => {
     const errors = getConditionalFieldErrors(
       createForm([{ plate: 'ABC1D23', collection_point_ids: [] }]),
       { requesterEmailRequired: true, serviceParamsRequired: true },
@@ -55,7 +66,7 @@ describe('Busca por radar: formulário de criação e conversão', () => {
     ).toEqual({})
   })
 
-  it.failing('rejeita período de mais de 5 horas', () => {
+  it('rejeita período de mais de 5 horas', () => {
     const result = serviceRadarSearchSchema.safeParse({
       ...radar,
       period_end: '2026-11-30T13:01',
@@ -67,7 +78,7 @@ describe('Busca por radar: formulário de criação e conversão', () => {
     )
   })
 
-  it.failing('envia uma placa e os equipamentos, sem os campos antigos', () => {
+  it('envia uma placa e os equipamentos, sem os campos antigos', () => {
     const payload = buildTicketCreatePayload(createForm([radar]))
 
     expect(payload.radar_search[0]).toEqual({
@@ -79,7 +90,7 @@ describe('Busca por radar: formulário de criação e conversão', () => {
     })
   })
 
-  it.failing('a conversão carrega placa e equipamentos do levantamento', () => {
+  it('a conversão carrega placa e equipamentos do levantamento', () => {
     const ticket = {
       requester: { name: 'Agente', email: 'a@b.com' },
       has_press_alias: false,
@@ -126,7 +137,7 @@ describe('Busca por radar: tela da demanda', () => {
       ],
     } as never)
 
-  it.failing('salva a placa e os equipamentos', () => {
+  it('salva a placa e os equipamentos', () => {
     const payload = ticketServicosToReplacePayload(draft(false, ['0000218']))
 
     expect(payload.radar_search[0]).toEqual({
@@ -140,7 +151,7 @@ describe('Busca por radar: tela da demanda', () => {
     })
   })
 
-  it.failing('concluir exige equipamento, não mais o endereço do radar', () => {
+  it('concluir exige equipamento, não mais o endereço do radar', () => {
     expect(
       completionErrorsForServiceRow(draft(true, []), 'radar_search', 0),
     ).toEqual({ collection_point_ids: 'Campo obrigatório' })
