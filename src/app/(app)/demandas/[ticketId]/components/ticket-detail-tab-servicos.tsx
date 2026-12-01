@@ -37,7 +37,6 @@ import styles from '../ticket-detail.module.css'
 import {
   collectAllCompletedServiceErrors,
   completionErrorsForServiceRow,
-  type ServiceCompletionOptions,
 } from '../ticket-servicos-completion'
 import {
   appendEmptyService,
@@ -99,7 +98,6 @@ function readConcluido(
 /** Erros de conclusão por `rowId`, só para linhas com `completed` ativo. */
 function computeCompletedServicoFieldErrors(
   draft: TicketServicosOut,
-  options: ServiceCompletionOptions,
 ): Record<string, Record<string, string>> {
   const out: Record<string, Record<string, string>> = {}
   SERVICE_KINDS.forEach((kind) => {
@@ -108,7 +106,8 @@ function computeCompletedServicoFieldErrors(
       completed?: boolean
     }[]
     list.forEach((row, index) => {
-      const errs = completionErrorsForServiceRow(draft, kind, index, options)
+      if (!row.completed) return
+      const errs = completionErrorsForServiceRow(draft, kind, index)
       if (Object.keys(errs).length > 0) {
         out[row.id] = errs
       }
@@ -159,8 +158,6 @@ type Props = {
   ticketId: string
   /** Número interno do chamado — prefixo dos anexos em fila antes de salvar. */
   internalNumber?: string | number | null
-  /** Fora do levantamento prévio os parâmetros da busca por radar são obrigatórios. */
-  serviceParamsRequired?: boolean
 }
 
 type PendingServiceFilesByRowId = Record<string, PendingServiceAttachment[]>
@@ -250,10 +247,7 @@ function uploadQueueStatusLabel(item: UploadQueueItem): string {
 }
 
 export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
-  function TicketDetailTabServicos(
-    { ticketId, internalNumber, serviceParamsRequired = false },
-    ref,
-  ) {
+  function TicketDetailTabServicos({ ticketId, internalNumber }, ref) {
     const queryClient = useQueryClient()
     const [isEditing, setIsEditing] = useState(false)
     const [addServicoOpen, setAddServicoOpen] = useState(false)
@@ -334,10 +328,8 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
 
     const serviceFieldErrors = useMemo(() => {
       if (!isEditing || !draft) return {}
-      return computeCompletedServicoFieldErrors(draft, {
-        serviceParamsRequired,
-      })
-    }, [draft, isEditing, serviceParamsRequired])
+      return computeCompletedServicoFieldErrors(draft)
+    }, [draft, isEditing])
 
     const beginEdit = useCallback(() => {
       if (!snapshot) return
@@ -430,14 +422,10 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
     const handleSave = useCallback(async (): Promise<boolean> => {
       const currentDraft = draftRef.current
       if (!currentDraft || !isEditingRef.current) return false
-      const invalid = collectAllCompletedServiceErrors(currentDraft, {
-        serviceParamsRequired,
-      })
+      const invalid = collectAllCompletedServiceErrors(currentDraft)
       if (invalid.length > 0) {
         toast.error(
-          invalid.some((row) => row.kind === 'radar_search')
-            ? 'Preencha os campos obrigatórios dos serviços.'
-            : 'Preencha todos os campos dos serviços marcados como concluídos.',
+          'Preencha todos os campos dos serviços marcados como concluídos.',
         )
         setExpandedId(invalid[0]?.rowId ?? null)
         return false
@@ -545,7 +533,7 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
         saveAbortRef.current = null
         setSaveFlowPending(false)
       }
-    }, [queryClient, replaceMutation, ticketId, serviceParamsRequired])
+    }, [queryClient, replaceMutation, ticketId])
 
     useImperativeHandle(
       ref,

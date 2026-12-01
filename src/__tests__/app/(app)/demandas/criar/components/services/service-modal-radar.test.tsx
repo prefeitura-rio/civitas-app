@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 
 import { ServiceModal } from '@/app/(app)/demandas/criar/components/services/service-modal'
 
-function renderRadarModal(serviceParamsRequired: boolean) {
+function renderRadarModal() {
   const onSave = jest.fn()
   render(
     <ServiceModal
@@ -11,7 +11,6 @@ function renderRadarModal(serviceParamsRequired: boolean) {
       serviceModalOpen="radar_search"
       editIndex={null}
       closeServiceModal={jest.fn()}
-      serviceParamsRequired={serviceParamsRequired}
       onSaveBuscaPorPlaca={onSave}
       onSaveBuscaPorRadar={onSave}
       onSaveCerco={onSave}
@@ -28,24 +27,13 @@ function renderRadarModal(serviceParamsRequired: boolean) {
 }
 
 it('mostra o rótulo do período uma única vez', () => {
-  renderRadarModal(false)
+  renderRadarModal()
 
   expect(screen.getAllByText(/Período da busca/)).toHaveLength(1)
 })
 
-it('fora do LP não salva sem período e equipamento', async () => {
-  const onSave = renderRadarModal(true)
-
-  await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
-
-  expect(onSave).not.toHaveBeenCalled()
-  expect(
-    await screen.findByText('Informe pelo menos um equipamento'),
-  ).toBeInTheDocument()
-})
-
-it('no LP salva o serviço vazio', async () => {
-  const onSave = renderRadarModal(false)
+it('salva o serviço vazio (os campos são exigidos só ao concluir)', async () => {
+  const onSave = renderRadarModal()
 
   await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
 
@@ -53,7 +41,7 @@ it('no LP salva o serviço vazio', async () => {
 })
 
 it('informa os equipamentos em campos de texto', async () => {
-  const onSave = renderRadarModal(false)
+  const onSave = renderRadarModal()
 
   await userEvent.click(
     screen.getByRole('button', { name: 'Adicionar equipamento' }),

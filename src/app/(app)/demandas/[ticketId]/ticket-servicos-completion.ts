@@ -59,16 +59,10 @@ function plateCompletionMessage(s: string | null | undefined): string | null {
  * Erros de preenchimento quando o serviço está marcado como concluído.
  * Chaves alinhadas ao que `ServicosExpandedForm` exibe (ex.: `plates.0.plate`).
  */
-export type ServiceCompletionOptions = {
-  /** Fora do levantamento prévio a busca por radar exige período e equipamento mesmo sem estar concluída. */
-  serviceParamsRequired?: boolean
-}
-
 export function completionErrorsForServiceRow(
   draft: TicketServicosOut,
   kind: TicketServiceRowKind,
   index: number,
-  { serviceParamsRequired = false }: ServiceCompletionOptions = {},
 ): Record<string, string> {
   const out: Record<string, string> = {}
 
@@ -90,7 +84,7 @@ export function completionErrorsForServiceRow(
     }
     case 'radar_search': {
       const item = draft.radar_search[index]
-      if (!item || (!item.completed && !serviceParamsRequired)) return out
+      if (!item?.completed) return out
       if (!filledText(item.period_start)) {
         out.period_start = SERVICO_CAMPO_OBRIGATORIO
       }
@@ -100,7 +94,7 @@ export function completionErrorsForServiceRow(
       if (!item.collection_point_ids?.some((id) => id.trim())) {
         out.collection_point_ids = SERVICO_CAMPO_OBRIGATORIO
       }
-      if (item.completed && !filledText(item.orientation)) {
+      if (!filledText(item.orientation)) {
         out.orientation = SERVICO_CAMPO_OBRIGATORIO
       }
       return out
@@ -250,10 +244,7 @@ export function completionErrorsForServiceRow(
   }
 }
 
-export function collectAllCompletedServiceErrors(
-  draft: TicketServicosOut,
-  options: ServiceCompletionOptions = {},
-): {
+export function collectAllCompletedServiceErrors(draft: TicketServicosOut): {
   rowId: string
   kind: TicketServiceRowKind
   index: number
@@ -285,7 +276,7 @@ export function collectAllCompletedServiceErrors(
       completed?: boolean
     }[]
     list.forEach((row, index) => {
-      const errors = completionErrorsForServiceRow(draft, kind, index, options)
+      const errors = completionErrorsForServiceRow(draft, kind, index)
       if (Object.keys(errors).length > 0) {
         acc.push({ rowId: row.id, kind, index, errors })
       }

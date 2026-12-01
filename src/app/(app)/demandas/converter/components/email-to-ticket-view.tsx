@@ -2114,7 +2114,6 @@ export function EmailToTicketView() {
         serviceModalOpen={vm.serviceModalOpen}
         editIndex={vm.serviceModalEditIndex}
         validationError={vm.serviceModalValidationError}
-        serviceParamsRequired={vm.requesterEmailRequired}
         closeServiceModal={vm.closeServiceModal}
         initialBuscaPorPlaca={initialBuscaPorPlaca}
         initialBuscaPorRadar={initialBuscaPorRadar}

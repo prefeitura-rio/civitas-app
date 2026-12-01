@@ -130,27 +130,24 @@ it('erro condicional fora do requisitante não marca o requisitante como inváli
   expect(result.current.errors.requester).toBeUndefined()
 })
 
-it.failing(
-  'demanda convencional salva busca por radar sem período e equipamento (exigidos só ao concluir)',
-  async () => {
-    const { result } = await renderController()
+it('demanda convencional salva busca por radar sem período e equipamento (exigidos só ao concluir)', async () => {
+  const { result } = await renderController()
 
-    act(() => {
-      result.current.setValue('ticket_type_id', 'conv')
-      result.current.setValue('radar_search', [
-        {
-          period_start: null,
-          period_end: null,
-          plate: null,
-          collection_point_ids: [],
-          orientation: null,
-        },
-      ])
-    })
-    await act(async () => {
-      await result.current.trigger()
-    })
+  act(() => {
+    result.current.setValue('ticket_type_id', 'conv')
+    result.current.setValue('radar_search', [
+      {
+        period_start: null,
+        period_end: null,
+        plate: null,
+        collection_point_ids: [],
+        orientation: null,
+      },
+    ])
+  })
+  await act(async () => {
+    await result.current.trigger()
+  })
 
-    expect(result.current.errors.radar_search).toBeUndefined()
-  },
-)
+  expect(result.current.errors.radar_search).toBeUndefined()
+})

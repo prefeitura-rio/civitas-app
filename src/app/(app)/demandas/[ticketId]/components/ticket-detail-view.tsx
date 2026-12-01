@@ -982,9 +982,6 @@ export function TicketDetailView({ ticketId }: Props) {
                 ref={servicosRef}
                 ticketId={ticketId}
                 internalNumber={cab?.internal_number}
-                serviceParamsRequired={
-                  !isPreliminarySurveyTypeName(cab?.ticket_type_name)
-                }
               />
             </div>
           ) : activeTab === 'parecer_interno' ? (

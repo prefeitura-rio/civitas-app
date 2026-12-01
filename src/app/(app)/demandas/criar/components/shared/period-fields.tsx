@@ -1,6 +1,5 @@
 import type { SetStateAction } from 'react'
 
-import { RequiredMark } from '@/components/custom/required-mark'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Label } from '@/components/ui/label'
 
@@ -13,7 +12,6 @@ type BaseProps = {
   onChangeEnd: (value: string) => void
   disabled?: boolean
   minDate?: Date
-  required?: boolean
 }
 
 function stringToDateValue(value: string | null | undefined): Date | undefined {
@@ -39,16 +37,13 @@ function SearchPeriodDateTimeFields({
   onChangeEnd,
   disabled = false,
   minDate,
-  required = false,
 }: BaseProps) {
   const startDate = stringToDateValue(startValue)
   const endDate = stringToDateValue(endValue)
 
   return (
     <div className="w-full min-w-0 space-y-1.5">
-      <Label className={styles.fieldLabel}>
-        Período da busca {required && <RequiredMark />}
-      </Label>
+      <Label className={styles.fieldLabel}>Período da busca</Label>
       <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
         <DatePicker
           type="datetime-local"
@@ -129,7 +124,6 @@ export function PeriodFieldsCalendarStyle({
   onChangeEnd,
   disabled = false,
   minDate,
-  required = false,
 }: BaseProps) {
   return (
     <SearchPeriodDateTimeFields
@@ -139,7 +133,6 @@ export function PeriodFieldsCalendarStyle({
       onChangeEnd={onChangeEnd}
       disabled={disabled}
       minDate={minDate}
-      required={required}
     />
   )
 }

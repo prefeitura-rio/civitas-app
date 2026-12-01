@@ -1328,7 +1328,6 @@ export function TicketCreateForm() {
         serviceModalOpen={vm.serviceModalOpen}
         editIndex={vm.serviceModalEditIndex}
         validationError={vm.serviceModalValidationError}
-        serviceParamsRequired={vm.requesterEmailRequired}
         closeServiceModal={vm.closeServiceModal}
         readOnly={false}
         initialBuscaPorPlaca={initialBuscaPorPlaca}

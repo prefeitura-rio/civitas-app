@@ -11,7 +11,6 @@ import {
   useForm,
 } from 'react-hook-form'
 
-import { RequiredMark } from '@/components/custom/required-mark'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -42,10 +41,6 @@ import {
   type OpenServiceKey,
   SERVICE_CONFIG,
 } from '../../ticket-create/ticket-create.constant'
-import {
-  COLLECTION_POINT_REQUIRED,
-  hasCollectionPoint,
-} from '../../ticket-create/ticket-create-conditional-fields'
 import styles from '../../ticket-create/ticket-create-form.module.css'
 import { localizeFormErrorMessage } from '../../ticket-create/ticket-create-form-errors'
 import {
@@ -126,8 +121,6 @@ type Props = {
   variant?: 'dialog' | 'drawer'
   /** Somente leitura (ex.: chamado associado no cadastro manual). */
   readOnly?: boolean
-  /** Fora do levantamento prévio (ou na conversão) os parâmetros da busca por radar são obrigatórios. */
-  serviceParamsRequired?: boolean
 }
 
 export function ServiceModal(props: Props) {
@@ -160,7 +153,6 @@ export function ServiceModal(props: Props) {
           onCancel={closeServiceModal}
           onSave={props.onSaveBuscaPorRadar}
           readOnly={readOnly}
-          paramsRequired={props.serviceParamsRequired}
         />
       )}
 
@@ -311,8 +303,6 @@ export function ServiceModal(props: Props) {
     </Dialog>
   )
 }
-
-const REQUIRED_FIELD = { type: 'required', message: 'Campo obrigatório' }
 
 type SimpleFormProps<T> = {
   initialValue?: T
@@ -543,26 +533,9 @@ function BuscaPorRadarForm({
   onCancel,
   onSave,
   readOnly = false,
-  paramsRequired = false,
-}: SimpleFormProps<TicketCreateForm['radar_search'][number]> & {
-  paramsRequired?: boolean
-}) {
+}: SimpleFormProps<TicketCreateForm['radar_search'][number]>) {
   const form = useForm<TicketCreateForm['radar_search'][number]>({
-    resolver: async (values, context, options) => {
-      const result = await zodResolver(serviceBuscaPorRadarSchema)(
-        values,
-        context,
-        options,
-      )
-      if (!paramsRequired) return result
-      const missing: Record<string, { type: string; message: string }> = {}
-      if (!values.period_start) missing.period_start = REQUIRED_FIELD
-      if (!values.period_end) missing.period_end = REQUIRED_FIELD
-      if (!hasCollectionPoint(values.collection_point_ids))
-        missing.collection_point_ids = COLLECTION_POINT_REQUIRED
-      if (Object.keys(missing).length === 0) return result
-      return { values: {}, errors: { ...missing, ...result.errors } }
-    },
+    resolver: zodResolver(serviceBuscaPorRadarSchema),
     defaultValues: normalizeRadarForForm(initialValue),
   })
 
@@ -615,7 +588,6 @@ function BuscaPorRadarForm({
                 }
                 disabled={readOnly}
                 minDate={RADAR_SEARCH_MIN_DATE}
-                required={paramsRequired}
               />
               {(errors.period_start?.message || errors.period_end?.message) && (
                 <p className="text-xs text-destructive">
@@ -645,9 +617,7 @@ function BuscaPorRadarForm({
             </div>
 
             <div className="space-y-2">
-              <Label className={styles.fieldLabel}>
-                Equipamentos {paramsRequired && <RequiredMark />}
-              </Label>
+              <Label className={styles.fieldLabel}>Equipamentos</Label>
               {collectionPointIds.map((_, index) => (
                 <div key={index} className="flex gap-2">
                   <Controller
