@@ -62,6 +62,7 @@ import { resendTicketResponseLinks } from '@/http/tickets/resend-ticket-response
 import { getTicketAttachments } from '@/http/tickets/ticket-attachments'
 import { cn } from '@/lib/utils'
 import { getApiErrorMessage, isNotFoundError } from '@/utils/error-handlers'
+import { isPreliminarySurveyTypeName } from '@/utils/ticket-types'
 
 import {
   releaseTicketUnsavedBackTrap,
@@ -960,6 +961,9 @@ export function TicketDetailView({ ticketId }: Props) {
             <TicketDetailTabSolicitante
               ref={solicitanteRef}
               ticketId={ticketId}
+              requesterEmailRequired={
+                !isPreliminarySurveyTypeName(cab?.ticket_type_name)
+              }
             />
           ) : activeTab === 'chamado' ? (
             <TicketDetailTabChamado

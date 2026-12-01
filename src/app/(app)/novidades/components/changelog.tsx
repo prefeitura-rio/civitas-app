@@ -19,6 +19,56 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
+    title: '30 de Novembro de 2026',
+    subCards: [
+      {
+        tag: 'Alterado',
+        title: 'E-mail no levantamento prévio',
+        content: (
+          <p>
+            Agora é possível cadastrar um levantamento prévio sem o e-mail do
+            requisitante. O e-mail só é pedido quando o levantamento vira
+            demanda, e é para esse endereço que vai a confirmação de recebimento
+            com o número da demanda.
+          </p>
+        ),
+      },
+      {
+        tag: 'Adicionado',
+        title: 'Campos obrigatórios em destaque',
+        content: (
+          <p>
+            Nas telas de criar e de converter demandas, os campos que precisam
+            ser preenchidos agora aparecem marcados com *. Ao salvar, o sistema
+            mostra de uma vez tudo o que ainda falta preencher.
+          </p>
+        ),
+      },
+      {
+        tag: 'Corrigido',
+        title: 'Arquivos ao converter um levantamento prévio',
+        content: (
+          <p>
+            Ao transformar um levantamento prévio em demanda, os arquivos que já
+            estavam anexados, inclusive os que chegaram por e-mail, aparecem no
+            formulário. Não é mais preciso anexar tudo de novo.
+          </p>
+        ),
+      },
+      {
+        tag: 'Corrigido',
+        title: 'Endereços e avisos ao converter um levantamento prévio',
+        content: (
+          <p>
+            Os endereços dos serviços de imagem voltam a aparecer ao converter
+            ou reabrir uma demanda. Quando falta alguma informação, o sistema
+            agora mostra qual serviço precisa ser corrigido.
+          </p>
+        ),
+      },
+    ],
+  },
+  {
     title: '25 de Novembro de 2026',
     subCards: [
       {
