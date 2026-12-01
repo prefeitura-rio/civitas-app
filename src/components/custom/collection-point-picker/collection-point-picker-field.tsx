@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 
 import { CollectionPointPickerDialog } from './collection-point-picker-dialog'
-import { CollectionPointSelectedList } from './collection-point-selected-list'
 import { useCollectionPointPickerState } from './use-collection-point-picker-state'
 
 export interface CollectionPointPickerFieldProps {
@@ -19,9 +18,6 @@ export interface CollectionPointPickerFieldProps {
   defaultSelectAll?: boolean
   emptyButtonLabel?: string
   selectedButtonLabel?: (count: number) => string
-  labelClassName?: string
-  /** Lista os equipamentos selecionados (código, local e sentido) abaixo do botão. */
-  showSelectedList?: boolean
 }
 
 export function CollectionPointPickerField({
@@ -34,8 +30,6 @@ export function CollectionPointPickerField({
   emptyButtonLabel = 'Buscar e selecionar equipamentos de LPR',
   selectedButtonLabel = (count) =>
     `${count} equipamento(s) de LPR selecionado(s) — editar`,
-  labelClassName = 'text-foreground',
-  showSelectedList = false,
 }: CollectionPointPickerFieldProps) {
   const picker = useCollectionPointPickerState({
     value,
@@ -46,7 +40,7 @@ export function CollectionPointPickerField({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <Label className={labelClassName}>{label}</Label>
+        <Label className="text-foreground">{label}</Label>
         {description ? (
           <p className="text-xs leading-snug text-muted-foreground">
             {description}
@@ -66,8 +60,6 @@ export function CollectionPointPickerField({
           ? selectedButtonLabel(value.length)
           : emptyButtonLabel}
       </Button>
-
-      {showSelectedList ? <CollectionPointSelectedList ids={value} /> : null}
 
       <CollectionPointPickerDialog
         open={picker.expanded}

@@ -634,8 +634,6 @@ function BuscaPorRadarForm({
                 name="collection_point_ids"
                 render={({ field }) => (
                   <CollectionPointPickerField
-                    labelClassName={styles.fieldLabel}
-                    showSelectedList
                     label={
                       <>Equipamentos {paramsRequired && <RequiredMark />}</>
                     }
