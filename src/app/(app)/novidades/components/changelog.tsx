@@ -29,9 +29,9 @@ export const changelog: Card[] = [
             <p>
               O serviço de busca por radar das demandas passou a funcionar como
               a tela de Busca por Equipamento: um período de até 5 horas, uma
-              placa (opcional) e os equipamentos escolhidos na lista oficial,
-              pelo mapa ou pela busca, como no cadastro de placas monitoradas.
-              Não é mais preciso digitar o número do radar.
+              placa (opcional) e os códigos dos equipamentos, um por campo, com
+              o botão &quot;Adicionar equipamento&quot;. Cada código é conferido
+              na lista oficial de pontos de coleta ao salvar.
             </p>
             <p>
               No levantamento prévio tudo continua opcional. Ao converter em
