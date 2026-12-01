@@ -9,8 +9,8 @@ import {
 } from '@tanstack/react-query'
 import type { AxiosResponse } from 'axios'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { type FieldErrors, useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 
 import { useDebounce } from '@/components/custom/multiselect-with-search'
@@ -26,8 +26,13 @@ import { convertTicketToConventional } from '@/http/tickets/convert-ticket-to-co
 import { createTicket } from '@/http/tickets/create-ticket'
 import { getTicketById } from '@/http/tickets/get-ticket-by-id'
 import { getTicketsSelect } from '@/http/tickets/get-tickets-list'
+import {
+  getTicketAttachments,
+  type TicketAttachmentOut,
+} from '@/http/tickets/ticket-attachments'
 import { getApiErrorMessage } from '@/utils/error-handlers'
 import { isAllowedTicketAttachment } from '@/utils/ticket-attachment-validation'
+import { isPreliminarySurveyTypeName } from '@/utils/ticket-types'
 
 import type {
   OpenServiceKey,
@@ -38,6 +43,8 @@ import {
   buildTicketCreatePayload,
   mapTicketOutToCreateForm,
 } from '../ticket-create/ticket-create.mapper'
+import { getConditionalFieldErrors } from '../ticket-create/ticket-create-conditional-fields'
+import { getTicketCreateServiceItemError } from '../ticket-create/ticket-create-form-errors'
 import {
   type TicketCreateForm,
   ticketCreateSchema,
@@ -53,6 +60,8 @@ function normalizeCatalogLabel(value: string) {
   return value.trim().toLowerCase()
 }
 
+const NO_ATTACHMENTS: TicketAttachmentOut[] = []
+
 function associarChamadoIdOrNull(value?: string | null): string | null {
   if (value == null) return null
   const trimmed = value.trim()
@@ -67,6 +76,10 @@ export function useTicketCreateController() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [files, setFiles] = useState<File[]>([])
+  const [linkedAttachments, setLinkedAttachments] = useState<{
+    ticketId: string
+    attachments: TicketAttachmentOut[]
+  } | null>(null)
   const [serviceModalOpen, setServiceModalOpen] = useState<OpenServiceKey>(null)
   const [serviceModalEditIndex, setServiceModalEditIndex] = useState<
     number | null
@@ -136,8 +149,28 @@ export function useTicketCreateController() {
     [],
   )
 
+  const requesterEmailRequiredRef = useRef(true)
   const form = useForm<TicketCreateForm>({
-    resolver: zodResolver(ticketCreateSchema),
+    resolver: async (values, context, options) => {
+      const result = await zodResolver(ticketCreateSchema)(
+        values,
+        context,
+        options,
+      )
+      const conditional = getConditionalFieldErrors(values, {
+        requesterEmailRequired: requesterEmailRequiredRef.current,
+      })
+      if (Object.keys(conditional).length === 0) return result
+      const errors = result.errors as FieldErrors<TicketCreateForm>
+      const requester =
+        errors.requester || conditional.requester
+          ? { ...errors.requester, ...conditional.requester }
+          : undefined
+      return {
+        values: {},
+        errors: { ...errors, ...conditional, ...(requester && { requester }) },
+      }
+    },
     defaultValues,
   })
 
@@ -207,10 +240,14 @@ export function useTicketCreateController() {
 
   const applyAssociatedTicketMutation = useMutation({
     mutationFn: async ({ ticketId }: { ticketId: string }) => {
-      const ticket = await getTicketById(ticketId)
-      return { ticket, ticketId }
+      const [ticket, attachments] = await Promise.all([
+        getTicketById(ticketId),
+        getTicketAttachments(ticketId).catch(() => null),
+      ])
+      return { ticket, ticketId, attachments }
     },
-    onSuccess: ({ ticket, ticketId }) => {
+    onSuccess: ({ ticket, ticketId, attachments }) => {
+      if (getValues('linked_ticket_id') !== ticketId) return
       const cached = queryClient.getQueryData<AxiosResponse<TicketType[]>>([
         'ticket-types',
         'select',
@@ -225,6 +262,7 @@ export function useTicketCreateController() {
         setSelectedTicketLabel('')
         setSelectedAssociatedTicketTypeName(null)
         setTicketSearch('')
+        setLinkedAttachments(null)
         return
       }
       const values = mapTicketOutToCreateForm(ticket, {
@@ -236,14 +274,20 @@ export function useTicketCreateController() {
       setOperationSearch('')
       setOperationPopoverOpen(false)
       setFiles([])
+      setLinkedAttachments({ ticketId, attachments: attachments ?? [] })
+      if (attachments === null) {
+        toast.warning('Não foi possível carregar os anexos já registrados.')
+      }
       closeServiceModal()
     },
-    onError: (error) => {
+    onError: (error, { ticketId }) => {
+      if (getValues('linked_ticket_id') !== ticketId) return
       toast.error(getApiErrorMessage(error))
       setValue('linked_ticket_id', null)
       setSelectedTicketLabel('')
       setSelectedAssociatedTicketTypeName(null)
       setTicketSearch('')
+      setLinkedAttachments(null)
     },
   })
 
@@ -404,6 +448,27 @@ export function useTicketCreateController() {
   const isTicketNaturesLoading = ticketNaturesQuery.isLoading
   const isTicketsLoading = ticketsQuery.isLoading
   const isTeamsLoading = teamsQuery.isLoading
+  const serviceModalValidationError =
+    serviceModalOpen && serviceModalEditIndex !== null
+      ? getTicketCreateServiceItemError(
+          errors,
+          serviceModalOpen,
+          serviceModalEditIndex,
+        )
+      : undefined
+
+  const linkedTicketId = watch('linked_ticket_id')
+  const selectedTicketTypeName =
+    ticketTypes.find((type) => type.id === tipoChamadoId)?.name ?? ''
+  const requesterEmailRequired =
+    Boolean(associarChamadoIdOrNull(linkedTicketId)) ||
+    !isPreliminarySurveyTypeName(selectedTicketTypeName)
+  requesterEmailRequiredRef.current = requesterEmailRequired
+  const existingAttachments =
+    linkedAttachments && linkedAttachments.ticketId === linkedTicketId
+      ? linkedAttachments.attachments
+      : NO_ATTACHMENTS
+
   const isLoading =
     isSubmitting ||
     createMutation.isPending ||
@@ -558,6 +623,7 @@ export function useTicketCreateController() {
   function resetFormToDefaults() {
     reset(defaultValues)
     setFiles([])
+    setLinkedAttachments(null)
     setSelectedTicketLabel('')
     setSelectedAssociatedTicketTypeName(null)
     setTicketSearch('')
@@ -601,9 +667,12 @@ export function useTicketCreateController() {
     tickets,
     teams,
     files,
+    existingAttachments,
     openSections,
     serviceModalOpen,
     serviceModalEditIndex,
+    serviceModalValidationError,
+    requesterEmailRequired,
     ticketSearch,
     ticketPopoverOpen,
     selectedTicketLabel,

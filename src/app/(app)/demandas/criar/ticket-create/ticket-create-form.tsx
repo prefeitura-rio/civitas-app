@@ -12,6 +12,7 @@ import {
 import { Controller } from 'react-hook-form'
 import { toast } from 'sonner'
 
+import { RequiredMark } from '@/components/custom/required-mark'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -37,7 +38,6 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { getFirstFormErrorMessage } from '@/utils/form-errors'
 import {
   maskDigitsOnly,
   maskPhoneBR,
@@ -50,11 +50,16 @@ import { ServiceAddCard } from '../components/services/service-add-card'
 import { ServiceList } from '../components/services/service-list'
 import { ServiceModal } from '../components/services/service-modal'
 import { DataBaseDatePicker } from '../components/shared/data-base-date-picker'
+import { ExistingTicketAttachments } from '../components/shared/existing-ticket-attachments'
 import { PriorityButton } from '../components/shared/priority-button'
 import { Section } from '../components/shared/section'
 import { useTicketCreateController } from '../hooks/use-create-controller'
 import { TICKET_CREATE_STRING_LIMITS as L } from './ticket-create.constant'
 import styles from './ticket-create-form.module.css'
+import {
+  getTicketCreateFormErrorMessage,
+  serviceItemErrorLabel,
+} from './ticket-create-form-errors'
 
 function FieldStringError({
   value,
@@ -164,7 +169,7 @@ export function TicketCreateForm() {
         className="w-full space-y-8"
         onSubmit={vm.handleSubmit(vm.onSubmit, (errors) => {
           toast.error(
-            getFirstFormErrorMessage(errors) ??
+            getTicketCreateFormErrorMessage(errors) ??
               'Existem campos com pendências. Verifique os avisos abaixo de cada campo.',
           )
         })}
@@ -277,7 +282,10 @@ export function TicketCreateForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Tipo de demanda</Label>
+              <Label className={styles.fieldLabel}>
+                Tipo de demanda
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="ticket_type_id"
@@ -400,7 +408,10 @@ export function TicketCreateForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Natureza</Label>
+              <Label className={styles.fieldLabel}>
+                Natureza
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="nature_id"
@@ -488,6 +499,9 @@ export function TicketCreateForm() {
                     message={vm.errors.article_link?.message}
                   />
                 </div>
+                <p className="text-xs text-muted-foreground md:col-span-2">
+                  Preencha o apelido, o link da matéria ou os dois.
+                </p>
               </>
             )}
 
@@ -520,7 +534,10 @@ export function TicketCreateForm() {
             {vm.possuiEnderecoCorrespondencia && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(4.5rem,6rem)] md:col-span-2">
                 <div className="space-y-1.5">
-                  <Label className={styles.fieldLabel}>Bairro</Label>
+                  <Label className={styles.fieldLabel}>
+                    Bairro
+                    <RequiredMark />
+                  </Label>
                   <Input
                     className={`h-11 ${styles.inputBg}`}
                     disabled={fieldDisabled}
@@ -534,7 +551,10 @@ export function TicketCreateForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className={styles.fieldLabel}>Rua</Label>
+                  <Label className={styles.fieldLabel}>
+                    Rua
+                    <RequiredMark />
+                  </Label>
                   <Input
                     className={`h-11 ${styles.inputBg}`}
                     disabled={fieldDisabled}
@@ -548,7 +568,10 @@ export function TicketCreateForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className={styles.fieldLabel}>Número</Label>
+                  <Label className={styles.fieldLabel}>
+                    Número
+                    <RequiredMark />
+                  </Label>
                   <Input
                     className={`h-11 ${styles.inputBg}`}
                     disabled={fieldDisabled}
@@ -573,7 +596,10 @@ export function TicketCreateForm() {
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className="space-y-1.5">
-                <Label className={styles.fieldLabel}>Requisitante</Label>
+                <Label className={styles.fieldLabel}>
+                  Requisitante
+                  <RequiredMark />
+                </Label>
                 <Input
                   className={`h-11 ${styles.inputBg}`}
                   disabled={fieldDisabled}
@@ -587,7 +613,10 @@ export function TicketCreateForm() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className={styles.fieldLabel}>Telefone</Label>
+                <Label className={styles.fieldLabel}>
+                  Telefone
+                  <RequiredMark />
+                </Label>
                 <Controller
                   control={vm.control}
                   name="requester.phone"
@@ -620,7 +649,9 @@ export function TicketCreateForm() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className={styles.fieldLabel}>Email</Label>
+                <Label className={styles.fieldLabel}>
+                  Email{vm.requesterEmailRequired && <RequiredMark />}
+                </Label>
                 <div className={styles.inputWithIconRight}>
                   <Input
                     className="h-full min-h-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -640,7 +671,10 @@ export function TicketCreateForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Demandante</Label>
+              <Label className={styles.fieldLabel}>
+                Demandante
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="operation_id"
@@ -771,7 +805,10 @@ export function TicketCreateForm() {
                   className="grid grid-cols-1 gap-3 md:grid-cols-3"
                 >
                   <div className="space-y-1.5">
-                    <Label className={styles.fieldLabel}>Ponto focal</Label>
+                    <Label className={styles.fieldLabel}>
+                      Ponto focal
+                      <RequiredMark />
+                    </Label>
                     <Input
                       className={`h-11 ${styles.inputBg}`}
                       disabled={fieldDisabled}
@@ -785,7 +822,10 @@ export function TicketCreateForm() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className={styles.fieldLabel}>Telefone</Label>
+                    <Label className={styles.fieldLabel}>
+                      Telefone
+                      <RequiredMark />
+                    </Label>
                     <Controller
                       control={vm.control}
                       name={`focal_points.${idx}.phone`}
@@ -938,6 +978,7 @@ export function TicketCreateForm() {
           <div className="mt-4 space-y-4">
             <ServiceList
               label="Busca por placa"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'plate_search')}
               fields={vm.buscaPorPlaca.fields}
               onRemove={vm.buscaPorPlaca.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('plate_search', idx)}
@@ -948,6 +989,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Busca por radar"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'radar_search')}
               fields={vm.buscaPorRadar.fields}
               onRemove={vm.buscaPorRadar.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('radar_search', idx)}
@@ -958,6 +1000,10 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Cerco eletrônico"
+              errorAtIndex={serviceItemErrorLabel(
+                vm.errors,
+                'electronic_fence',
+              )}
               fields={vm.cercoEletronico.fields}
               onRemove={vm.cercoEletronico.remove}
               onEdit={(idx) =>
@@ -970,6 +1016,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Busca por imagem"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'image_search')}
               fields={vm.buscaPorImagem.fields}
               onRemove={vm.buscaPorImagem.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('image_search', idx)}
@@ -980,6 +1027,10 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Placas correlatas"
+              errorAtIndex={serviceItemErrorLabel(
+                vm.errors,
+                'correlated_plates',
+              )}
               fields={vm.placasCorrelatas.fields}
               onRemove={vm.placasCorrelatas.remove}
               onEdit={(idx) =>
@@ -1000,6 +1051,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Placas conjuntas"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'joint_plates')}
               fields={vm.placasConjuntas.fields}
               onRemove={vm.placasConjuntas.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('joint_plates', idx)}
@@ -1018,6 +1070,10 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Reserva de imagem"
+              errorAtIndex={serviceItemErrorLabel(
+                vm.errors,
+                'image_reservation',
+              )}
               fields={vm.reservaDeImagem.fields}
               onRemove={vm.reservaDeImagem.remove}
               onEdit={(idx) =>
@@ -1030,6 +1086,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Análise de imagem"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'image_analysis')}
               fields={vm.analiseDeImagem.fields}
               onRemove={vm.analiseDeImagem.remove}
               onEdit={(idx) =>
@@ -1042,6 +1099,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Outros"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'other')}
               fields={vm.other.fields}
               onRemove={vm.other.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('other', idx)}
@@ -1052,6 +1110,7 @@ export function TicketCreateForm() {
 
             <ServiceList
               label="Atlas Civitas"
+              errorAtIndex={serviceItemErrorLabel(vm.errors, 'atlas_civitas')}
               fields={vm.atlasCivitas.fields}
               onRemove={vm.atlasCivitas.remove}
               onEdit={(idx) => vm.openServiceModalForEdit('atlas_civitas', idx)}
@@ -1069,7 +1128,10 @@ export function TicketCreateForm() {
         >
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className={styles.fieldLabel}>Equipe</Label>
+              <Label className={styles.fieldLabel}>
+                Equipe
+                <RequiredMark />
+              </Label>
               <Controller
                 control={vm.control}
                 name="team_id"
@@ -1169,10 +1231,20 @@ export function TicketCreateForm() {
         >
           <div className={styles.attachmentsLayout}>
             <div className={styles.attachmentsDocumentList}>
-              {vm.files.length === 0 ? (
+              {vm.files.length === 0 && vm.existingAttachments.length === 0 ? (
                 <p className={styles.uploadBoxHint}>Nenhum arquivo anexado.</p>
               ) : (
                 <div className={styles.fileList}>
+                  <ExistingTicketAttachments
+                    ticketId={associarChamadoId}
+                    attachments={vm.existingAttachments}
+                    classNames={{
+                      row: styles.fileRow,
+                      checkIcon: styles.fileRowCheckIcon,
+                      fileName: styles.fileRowFileName,
+                      badge: styles.uploadBoxHint,
+                    }}
+                  />
                   {vm.files.map((f, idx) => (
                     <div key={`${f.name}-${idx}`} className={styles.fileRow}>
                       <SquareCheck
@@ -1255,6 +1327,7 @@ export function TicketCreateForm() {
       <ServiceModal
         serviceModalOpen={vm.serviceModalOpen}
         editIndex={vm.serviceModalEditIndex}
+        validationError={vm.serviceModalValidationError}
         closeServiceModal={vm.closeServiceModal}
         readOnly={false}
         initialBuscaPorPlaca={initialBuscaPorPlaca}
