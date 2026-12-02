@@ -29,9 +29,11 @@ export const changelog: Card[] = [
             <p>
               O serviço de busca por radar das demandas passou a funcionar como
               a tela de Busca por Equipamento: um período de até 5 horas, uma
-              placa (opcional) e os códigos dos equipamentos, um por campo, com
-              o botão &quot;Adicionar equipamento&quot;. Cada código é conferido
-              na lista oficial de pontos de coleta ao salvar.
+              placa (opcional) e os equipamentos, um por campo, com o botão
+              &quot;Adicionar equipamento&quot;. Cada equipamento é escolhido
+              numa lista pesquisável por código, local ou bairro, que mostra
+              onde ele fica. Um código que não existe na lista oficial de pontos
+              de coleta é sinalizado no próprio campo e barrado ao salvar.
             </p>
             <p>
               Como nos outros serviços, esses campos podem ficar em branco ao
