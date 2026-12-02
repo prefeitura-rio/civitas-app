@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 
 import {
@@ -9,15 +9,13 @@ import {
 } from '@/app/(app)/veiculos/components/validationSchemas'
 import type { CollectionPoint } from '@/models/entities'
 import {
-  RADAR_SEARCH_MAX_PERIOD_MS as FIVE_HOURS_MS,
-  RADAR_SEARCH_MIN_DATE as MIN_DATE,
+  defaultRadarSearchPeriod,
+  type RadarSearchPeriod,
 } from '@/utils/radar-search-period'
 import { toQueryParams } from '@/utils/to-query-params'
 
 import { useRadarSync } from './useRadarSync'
 import { useTimeValidation } from './useTimeValidation'
-
-const MAX_DATE = new Date()
 
 interface UseRadarSearchFormProps {
   selectedObjects: CollectionPoint[]
@@ -37,17 +35,15 @@ export function useRadarSearchForm({
   const router = useRouter()
 
   const defaultValues = useMemo(() => {
-    const now = new Date()
-    const nowRounded = new Date(now.setSeconds(0, 0))
-    const fiveHoursAgo = new Date(nowRounded.getTime() - FIVE_HOURS_MS)
+    const { start, end } = defaultRadarSearchPeriod()
 
     return {
       startDate: formattedSearchParams?.date?.from
         ? new Date(formattedSearchParams.date.from)
-        : fiveHoursAgo,
+        : start,
       endDate: formattedSearchParams?.date?.to
         ? new Date(formattedSearchParams.date.to)
-        : nowRounded,
+        : end,
       plate: formattedSearchParams?.plate || '',
       radarIds: formattedSearchParams?.radarIds || [],
     }
@@ -76,12 +72,13 @@ export function useRadarSearchForm({
     setValue: setValue as (name: string, value: string[]) => void,
   })
 
-  useEffect(() => {
-    if (startDate) {
-      const newEndDate = new Date(startDate.getTime() + FIVE_HOURS_MS)
-      setValue('endDate', newEndDate)
-    }
-  }, [startDate, setValue])
+  const setPeriod = useCallback(
+    ({ start, end }: RadarSearchPeriod) => {
+      setValue('startDate', start as Date, { shouldValidate: true })
+      setValue('endDate', end as Date, { shouldValidate: true })
+    },
+    [setValue],
+  )
 
   const handleFormSubmit = useCallback(
     (data: RadarSearchFormData) => {
@@ -105,7 +102,8 @@ export function useRadarSearchForm({
     isSubmitting,
     errors,
     timeValidation,
-    MIN_DATE,
-    MAX_DATE,
+    startDate,
+    endDate,
+    setPeriod,
   }
 }

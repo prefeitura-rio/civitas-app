@@ -5,6 +5,7 @@ import {
   type TicketServicosOut,
 } from '@/http/tickets/ticket-servicos'
 import type { TicketServicosReplaceIn } from '@/http/tickets/ticket-servicos-types'
+import { defaultRadarSearchPeriod } from '@/utils/radar-search-period'
 import { unmaskPlateBR } from '@/utils/string-formatters'
 
 const SERVICO_ROW_KEYS = [
@@ -330,21 +331,23 @@ export function appendEmptyService(
         },
       ]
       break
-    case 'radar_search':
+    case 'radar_search': {
+      const period = defaultRadarSearchPeriod()
       next.radar_search = [
         ...next.radar_search,
         {
           id,
           created_at: created,
           completed: false,
-          period_start: null,
-          period_end: null,
+          period_start: period.start.toISOString(),
+          period_end: period.end.toISOString(),
           plate: null,
           collection_point_ids: [],
           orientation: null,
         },
       ]
       break
+    }
     case 'electronic_fence':
       next.electronic_fence = [
         ...next.electronic_fence,

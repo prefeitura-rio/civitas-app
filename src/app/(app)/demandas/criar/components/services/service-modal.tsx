@@ -12,6 +12,7 @@ import {
 } from 'react-hook-form'
 
 import { RadarEquipmentCombobox } from '@/components/custom/radar-equipment-combobox'
+import { RadarSearchPeriodPickerIso } from '@/components/custom/radar-search-period-picker'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -23,7 +24,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { RADAR_SEARCH_MIN_DATE } from '@/utils/radar-search-period'
+import { defaultRadarSearchPeriod } from '@/utils/radar-search-period'
 import { formatCPF, maskPlateBR } from '@/utils/string-formatters'
 
 import {
@@ -372,7 +373,13 @@ function normalizeRadarForForm(
   initialValue?: TicketCreateForm['radar_search'][number],
 ) {
   const value = normalizeBuscaPorRadarForForm(initialValue)
-  return { ...value, plate: value.plate ? maskPlateBR(value.plate) : null }
+  const defaultPeriod = initialValue ? null : defaultRadarSearchPeriod()
+  return {
+    ...value,
+    period_start: defaultPeriod?.start.toISOString() ?? value.period_start,
+    period_end: defaultPeriod?.end.toISOString() ?? value.period_end,
+    plate: value.plate ? maskPlateBR(value.plate) : null,
+  }
 }
 
 function normalizePlatesMaskedForCerco(
@@ -578,17 +585,22 @@ function BuscaPorRadarForm({
         <div className={styles.serviceModalBody}>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <PeriodFieldsCalendarStyle
-                startValue={form.watch('period_start') ?? ''}
-                endValue={form.watch('period_end') ?? ''}
-                onChangeStart={(value) =>
-                  form.setValue('period_start', value, { shouldValidate: true })
-                }
-                onChangeEnd={(value) =>
-                  form.setValue('period_end', value, { shouldValidate: true })
-                }
+              <Label className={styles.fieldLabel}>Período da busca</Label>
+              <RadarSearchPeriodPickerIso
+                periodStart={form.watch('period_start')}
+                periodEnd={form.watch('period_end')}
+                onChange={(period) => {
+                  form.setValue('period_start', period.period_start, {
+                    shouldValidate: true,
+                  })
+                  form.setValue('period_end', period.period_end, {
+                    shouldValidate: true,
+                  })
+                }}
                 disabled={readOnly}
-                minDate={RADAR_SEARCH_MIN_DATE}
+                triggerClassName={styles.servicePeriodDateTimeInput}
+                popoverContentClassName="z-[120]"
+                timePickerContentClassName="z-[140]"
               />
               {(errors.period_start?.message || errors.period_end?.message) && (
                 <p className="text-xs text-destructive">

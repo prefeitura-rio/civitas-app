@@ -11,13 +11,13 @@ import {
 
 import type { OpenServiceKey } from '@/app/(app)/demandas/criar/ticket-create/ticket-create.constant'
 import { RadarEquipmentCombobox } from '@/components/custom/radar-equipment-combobox'
+import { RadarSearchPeriodPickerIso } from '@/components/custom/radar-search-period-picker'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { TicketDetection } from '@/http/tickets/get-ticket-by-id'
 import type { TicketServicosOut } from '@/http/tickets/ticket-servicos'
-import { RADAR_SEARCH_MIN_DATE } from '@/utils/radar-search-period'
 import { formatCPF, maskPlateBR } from '@/utils/string-formatters'
 
 import styles from '../ticket-detail.module.css'
@@ -287,12 +287,13 @@ export function ServicosExpandedForm({
         <div className={styles.servicosFields}>
           <div className={styles.servicosFieldBlock}>
             <span className={styles.servicosFieldLabel}>Período da busca</span>
-            <ServicosSearchPeriodInputs
-              minDate={RADAR_SEARCH_MIN_DATE}
+            <RadarSearchPeriodPickerIso
               periodStart={item.period_start}
               periodEnd={item.period_end}
-              readOnly={readOnly}
-              onPatch={(p) =>
+              disabled={readOnly}
+              className="gap-2"
+              triggerClassName={styles.servicosDateTimeInput}
+              onChange={(p) =>
                 patch((n) => {
                   n.radar_search[index] = {
                     ...n.radar_search[index],
