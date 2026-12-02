@@ -799,7 +799,7 @@ export function EmailToTicketView() {
                             </PopoverTrigger>
 
                             <PopoverContent
-                              className={`w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
+                              className={`z-40 w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
                             >
                               <Command
                                 shouldFilter={false}
@@ -1326,7 +1326,7 @@ export function EmailToTicketView() {
                               </PopoverTrigger>
 
                               <PopoverContent
-                                className={`w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
+                                className={`z-40 w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
                               >
                                 <Command
                                   shouldFilter={false}
