@@ -725,6 +725,7 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
                           kind={row.kind}
                           index={row.index}
                           draft={formSource}
+                          savedDraft={snapshot}
                           onChange={
                             isEditing && !saveOrUploadBusy
                               ? setDraft

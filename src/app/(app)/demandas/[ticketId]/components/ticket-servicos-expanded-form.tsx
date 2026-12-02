@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 import type { OpenServiceKey } from '@/app/(app)/demandas/criar/ticket-create/ticket-create.constant'
+import { RadarEquipmentCombobox } from '@/components/custom/radar-equipment-combobox'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
@@ -35,6 +36,8 @@ type Props = {
   draft: TicketServicosOut
   onChange: (next: TicketServicosOut) => void
   readOnly?: boolean
+  /** Estado gravado no servidor: códigos de equipamento já salvos não são conferidos de novo. */
+  savedDraft?: TicketServicosOut | null
   /** Erros de validação quando o serviço está como concluído (ex.: `period_start`, `plates.0.plate`). */
   fieldErrors?: Record<string, string> | null
 }
@@ -142,6 +145,7 @@ export function ServicosExpandedForm({
   draft,
   onChange,
   readOnly,
+  savedDraft,
   fieldErrors,
 }: Props) {
   const patch = (fn: (n: TicketServicosOut) => void) => {
@@ -323,18 +327,20 @@ export function ServicosExpandedForm({
             <div className={styles.servicosStack}>
               {(item.collection_point_ids ?? []).map((code, ci) => (
                 <div key={ci} className={styles.servicosPlateRow}>
-                  <Input
-                    aria-label={`Equipamento ${ci + 1}`}
-                    inputMode="numeric"
-                    maxLength={7}
-                    className={`${styles.servicosInput} ${styles.servicosPlateInput}`}
+                  <RadarEquipmentCombobox
+                    ariaLabel={`Equipamento ${ci + 1}`}
+                    className={styles.servicosInput}
                     value={code}
-                    onChange={(e) =>
+                    savedCodes={
+                      savedDraft?.radar_search.find((r) => r.id === item.id)
+                        ?.collection_point_ids
+                    }
+                    onChange={(digits) =>
                       patch((n) => {
                         const ids = [
                           ...(n.radar_search[index].collection_point_ids ?? []),
                         ]
-                        ids[ci] = e.target.value.replace(/\D/g, '')
+                        ids[ci] = digits
                         n.radar_search[index] = {
                           ...n.radar_search[index],
                           collection_point_ids: ids,

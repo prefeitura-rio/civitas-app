@@ -11,6 +11,7 @@ import {
   useForm,
 } from 'react-hook-form'
 
+import { RadarEquipmentCombobox } from '@/components/custom/radar-equipment-combobox'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -624,18 +625,14 @@ function BuscaPorRadarForm({
                     control={form.control}
                     name={`collection_point_ids.${index}`}
                     render={({ field }) => (
-                      <Input
-                        aria-label={`Equipamento ${index + 1}`}
-                        inputMode="numeric"
-                        maxLength={7}
+                      <RadarEquipmentCombobox
+                        ariaLabel={`Equipamento ${index + 1}`}
                         className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
                         value={field.value ?? ''}
-                        onChange={(e) =>
-                          field.onChange(e.target.value.replace(/\D/g, ''))
-                        }
+                        onChange={field.onChange}
                         onBlur={field.onBlur}
                         name={field.name}
-                        ref={field.ref}
+                        triggerRef={field.ref}
                       />
                     )}
                   />
