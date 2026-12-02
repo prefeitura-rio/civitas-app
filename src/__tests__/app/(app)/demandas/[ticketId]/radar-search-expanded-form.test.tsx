@@ -4,6 +4,20 @@ import userEvent from '@testing-library/user-event'
 import { ServicosExpandedForm } from '@/app/(app)/demandas/[ticketId]/components/ticket-servicos-expanded-form'
 import { normalizeTicketServicosOut } from '@/http/tickets/ticket-servicos'
 
+jest.mock('@/hooks/useQueries/useCollectionPoints', () => ({
+  useCollectionPoints: () => ({
+    data: [
+      {
+        cetRioCode: '0000218',
+        location: 'Av. Brasil',
+        district: 'Bonsucesso',
+        direction: 'Centro',
+      },
+      { cetRioCode: '0000219', location: 'Rua A', district: 'Centro' },
+    ],
+  }),
+}))
+
 const draft = normalizeTicketServicosOut({
   radar_search: [
     {
@@ -18,7 +32,7 @@ const draft = normalizeTicketServicosOut({
   ],
 } as never)
 
-it('mostra e edita os equipamentos em campos de texto', async () => {
+it('mostra e edita os equipamentos em comboboxes', async () => {
   const onChange = jest.fn()
   render(
     <ServicosExpandedForm
@@ -29,7 +43,10 @@ it('mostra e edita os equipamentos em campos de texto', async () => {
     />,
   )
 
-  expect(screen.getByLabelText('Equipamento 1')).toHaveValue('0000218')
+  expect(screen.getByLabelText('Equipamento 1')).toHaveTextContent('0000218')
+  expect(
+    screen.getByText('Av. Brasil, Bonsucesso · Centro'),
+  ).toBeInTheDocument()
 
   await userEvent.click(
     screen.getByRole('button', { name: 'Adicionar equipamento' }),
