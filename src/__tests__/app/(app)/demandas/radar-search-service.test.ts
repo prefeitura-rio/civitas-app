@@ -1,4 +1,7 @@
-import { completionErrorsForServiceRow } from '@/app/(app)/demandas/[ticketId]/ticket-servicos-completion'
+import {
+  completionErrorsForServiceRow,
+  radarSearchPeriodErrors,
+} from '@/app/(app)/demandas/[ticketId]/ticket-servicos-completion'
 import { ticketServicosToReplacePayload } from '@/app/(app)/demandas/[ticketId]/ticket-servicos-mapper'
 import {
   buildTicketCreatePayload,
@@ -138,5 +141,39 @@ describe('Busca por radar: tela da demanda', () => {
     expect(
       completionErrorsForServiceRow(draft(true, []), 'radar_search', 0),
     ).toEqual({ collection_point_ids: 'Campo obrigatório' })
+  })
+
+  it('acusa período fora da regra em qualquer serviço, concluído ou não', () => {
+    const servicos = normalizeTicketServicosOut({
+      radar_search: [
+        {
+          id: 'antigo',
+          created_at: '2026-11-30T10:00:00Z',
+          completed: false,
+          period_start: '2026-11-30T06:00:00Z',
+          period_end: '2026-11-30T12:00:00Z',
+          plate: null,
+          collection_point_ids: [],
+          orientation: null,
+        },
+        {
+          id: 'ok',
+          created_at: '2026-11-30T10:00:00Z',
+          completed: false,
+          period_start: '2026-11-30T11:00:00Z',
+          period_end: '2026-11-30T12:00:00Z',
+          plate: null,
+          collection_point_ids: [],
+          orientation: null,
+        },
+      ],
+    } as never)
+
+    expect(radarSearchPeriodErrors(servicos)).toEqual([
+      {
+        rowId: 'antigo',
+        errors: { period_start: 'O intervalo máximo permitido é de 5 horas' },
+      },
+    ])
   })
 })
