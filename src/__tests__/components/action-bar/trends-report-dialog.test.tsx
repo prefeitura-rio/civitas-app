@@ -188,7 +188,7 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
     })
   })
 
-  it('gera sem as análises aprofundadas quando elas são desmarcadas', async () => {
+  it('gera no modo resumido quando a opção Resumido é selecionada', async () => {
     ;(generateTrendsPDFReport as jest.Mock).mockResolvedValue({
       blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
       filename: '20261201.120000000.pdf',
@@ -198,15 +198,24 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
 
     fireEvent.click(screen.getByRole('button'))
     fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
-    const padrao = screen.getByRole('checkbox', { name: /Análises padrão/ })
-    const aprofundadas = screen.getByRole('checkbox', {
-      name: /Análises aprofundadas/,
-    })
-    expect(padrao).toBeChecked()
-    expect(padrao).toBeDisabled()
-    expect(aprofundadas).toBeChecked()
-    fireEvent.click(aprofundadas)
-    expect(aprofundadas).not.toBeChecked()
+    const completo = screen.getByRole('radio', { name: /^Completo/ })
+    const resumido = screen.getByRole('radio', { name: /^Resumido/ })
+    expect(completo).toBeChecked()
+    expect(resumido).not.toBeChecked()
+    expect(
+      screen.getByRole('button', {
+        name: 'Ver detalhes do relatório Completo',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Ver detalhes do relatório Resumido',
+      }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(resumido)
+    expect(resumido).toBeChecked()
+    expect(completo).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: /gerar relatório/i }))
 
     await waitFor(() => {
@@ -216,12 +225,12 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
     })
   })
 
-  it('mostra as análises incluídas só para o relatório de tendências', () => {
+  it('mostra o escopo do relatório só para o relatório de tendências', () => {
     render(<DownloadReportDialog />, { wrapper: createWrapper() })
 
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.queryByText('Análises incluídas:')).not.toBeInTheDocument()
+    expect(screen.queryByText('Escopo do relatório:')).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
-    expect(screen.getByText('Análises incluídas:')).toBeInTheDocument()
+    expect(screen.getByText('Escopo do relatório:')).toBeInTheDocument()
   })
 })

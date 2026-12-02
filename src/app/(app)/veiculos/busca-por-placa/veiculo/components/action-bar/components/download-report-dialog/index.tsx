@@ -1,10 +1,9 @@
 import { formatDate } from 'date-fns'
-import { Printer } from 'lucide-react'
+import { HelpCircle, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Tooltip } from '@/components/custom/tooltip'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogClose,
@@ -23,6 +22,7 @@ import { useMap } from '@/hooks/useContexts/use-map-context'
 import { useCarPathsSearchParams } from '@/hooks/useParams/useCarPathsSearchParams'
 import { useCollectionPoints } from '@/hooks/useQueries/useCollectionPoints'
 import { useReportVehicle } from '@/hooks/useQueries/useReportVehicle'
+import { cn } from '@/lib/utils'
 import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { formatReportVehicle } from '@/utils/vehicle-prf'
 
@@ -34,6 +34,75 @@ enum FileType {
   'PDF' = 'PDF',
   'CSV' = 'CSV',
 }
+
+interface TrendsScopeOption {
+  value: 'completo' | 'resumido'
+  id: string
+  label: string
+  description: string
+  tooltipTitle: string
+  tooltipItems: readonly (readonly [string, string])[]
+  tooltipNote?: string
+}
+
+const TRENDS_SCOPE_OPTIONS: readonly TrendsScopeOption[] = [
+  {
+    value: 'completo',
+    id: 'tendencias-completo',
+    label: 'Completo',
+    description: 'Todas as análises, incluindo hiatos, viagens e permanências.',
+    tooltipTitle: 'O que entra no relatório Completo',
+    tooltipItems: [
+      [
+        'Quadro Resumo',
+        'principais achados de todas as análises em uma página.',
+      ],
+      [
+        'Locais e horários',
+        'mapa de frequência, dispersão semanal, heatmap dia × hora e mapas por turno.',
+      ],
+      [
+        'Distribuição histórica',
+        'série temporal diária, recorrência por logradouro e sparklines.',
+      ],
+      [
+        'Hiatos de atividade (≥ 8h)',
+        'pontos antes/depois, pares recorrentes e mapa de hiatos.',
+      ],
+      [
+        'Viagens inferidas',
+        'matriz origem-destino por bairro, trajetos e cadeias recorrentes.',
+      ],
+      [
+        'Possíveis permanências',
+        'mapa dos principais locais e heatmap dia × hora por local.',
+      ],
+    ],
+  },
+  {
+    value: 'resumido',
+    id: 'tendencias-resumido',
+    label: 'Resumido',
+    description: 'Quadro Resumo, locais/horários e histórico.',
+    tooltipTitle: 'O que entra no relatório Resumido',
+    tooltipItems: [
+      [
+        'Quadro Resumo',
+        'principais achados de todas as análises (incluindo resumo de hiatos, viagens e permanências).',
+      ],
+      [
+        'Locais e horários',
+        'mapa de frequência, dispersão semanal, heatmap dia × hora e mapas por turno.',
+      ],
+      [
+        'Distribuição histórica',
+        'série temporal diária, recorrência por logradouro e sparklines.',
+      ],
+    ],
+    tooltipNote:
+      'Mais curto e rápido de consultar; omite os gráficos e tabelas detalhados de hiatos, viagens e permanências.',
+  },
+]
 
 export function DownloadReportDialog() {
   const {
@@ -76,8 +145,8 @@ export function DownloadReportDialog() {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <Tooltip asChild text="Relatórios">
-          <span tabIndex={0}>
+        <Tooltip asChild text="Relatórios" hideContent={open}>
+          <span>
             <DialogTrigger asChild>
               <Button
                 variant="secondary"
@@ -92,7 +161,7 @@ export function DownloadReportDialog() {
           </span>
         </Tooltip>
         {!showViagens && !showPlacasConjuntas && !showTendencias && (
-          <DialogContent>
+          <DialogContent onCloseAutoFocus={(e) => e.preventDefault()}>
             <DialogHeader>
               <DialogTitle>Relatórios</DialogTitle>
               <DialogDescription>Parâmetros do relatório</DialogDescription>
@@ -172,51 +241,84 @@ export function DownloadReportDialog() {
               </div>
               {formType === 'tendencias' && (
                 <div className="space-y-2">
-                  <Label>Análises incluídas:</Label>
-                  <p className="text-xs text-muted-foreground">
-                    O Quadro Resumo traz os principais achados de todas as
-                    análises. As aprofundadas acrescentam as seções 3 a 5 e
-                    deixam o relatório mais longo.
-                  </p>
-                  <label className="flex items-start gap-3 rounded-md border p-3">
-                    <Checkbox
-                      id="analises-padrao"
-                      checked
-                      disabled
-                      className="mt-0.5"
-                    />
-                    <span className="space-y-1">
-                      <span className="block text-sm font-medium">
-                        Análises padrão
-                      </span>
-                      <span className="block text-xs text-foreground opacity-80">
-                        Onde e quando o veículo é normalmente detectado: locais,
-                        dias e horários de maior detecção e a distribuição das
-                        detecções ao longo do período (seções 1 e 2). Sempre
-                        incluídas.
-                      </span>
-                    </span>
-                  </label>
-                  <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3">
-                    <Checkbox
-                      id="analises-aprofundadas"
-                      checked={analisesAprofundadas}
-                      onCheckedChange={(value) =>
-                        setAnalisesAprofundadas(Boolean(value))
-                      }
-                      className="mt-0.5"
-                    />
-                    <span className="space-y-1">
-                      <span className="block text-sm font-medium">
-                        Análises aprofundadas
-                      </span>
-                      <span className="block text-xs text-foreground opacity-80">
-                        Locais de interesse, fluxos de deslocamento e locais de
-                        permanência: hiatos de atividade, viagens inferidas e
-                        possíveis permanências (seções 3 a 5).
-                      </span>
-                    </span>
-                  </label>
+                  <Label>Escopo do relatório:</Label>
+                  <RadioGroup
+                    value={analisesAprofundadas ? 'completo' : 'resumido'}
+                    onValueChange={(value) =>
+                      setAnalisesAprofundadas(value === 'completo')
+                    }
+                    className="space-y-2"
+                  >
+                    {TRENDS_SCOPE_OPTIONS.map((option) => {
+                      const selected =
+                        (option.value === 'completo') === analisesAprofundadas
+                      return (
+                        <div
+                          key={option.value}
+                          className={cn(
+                            'flex items-start justify-between gap-2 rounded-md border p-3 transition-colors',
+                            selected
+                              ? 'border-primary bg-primary/5'
+                              : 'hover:border-primary/50',
+                          )}
+                        >
+                          <label
+                            htmlFor={option.id}
+                            className="flex flex-1 cursor-pointer items-start gap-3"
+                          >
+                            <RadioGroupItem
+                              value={option.value}
+                              id={option.id}
+                              className="mt-0.5 shrink-0"
+                            />
+                            <span className="space-y-0.5">
+                              <span className="block text-sm font-medium">
+                                {option.label}
+                              </span>
+                              <span className="block text-xs text-muted-foreground">
+                                {option.description}
+                              </span>
+                            </span>
+                          </label>
+                          <Tooltip
+                            asChild
+                            side="top"
+                            className="max-w-xs p-3 text-left"
+                            render={
+                              <div className="space-y-2">
+                                <p className="text-xs font-semibold text-popover-foreground">
+                                  {option.tooltipTitle}
+                                </p>
+                                <ul className="list-disc space-y-1 pl-3.5 text-xs leading-snug text-muted-foreground">
+                                  {option.tooltipItems.map(([title, desc]) => (
+                                    <li key={title}>
+                                      <span className="font-medium text-popover-foreground">
+                                        {title}:
+                                      </span>{' '}
+                                      {desc}
+                                    </li>
+                                  ))}
+                                </ul>
+                                {option.tooltipNote && (
+                                  <p className="border-t pt-1.5 text-[11.5px] leading-snug text-muted-foreground">
+                                    {option.tooltipNote}
+                                  </p>
+                                )}
+                              </div>
+                            }
+                          >
+                            <button
+                              type="button"
+                              aria-label={`Ver detalhes do relatório ${option.label}`}
+                              className="mt-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <HelpCircle className="size-4" />
+                            </button>
+                          </Tooltip>
+                        </div>
+                      )
+                    })}
+                  </RadioGroup>
                 </div>
               )}
               {formType === 'placas conjuntas' && (
