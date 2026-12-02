@@ -81,6 +81,40 @@ it('não avisa para código já gravado no serviço', () => {
   expect(screen.queryByText(/não encontrado/)).not.toBeInTheDocument()
 })
 
+it('avisa quando a lista não carrega e permite tentar de novo', async () => {
+  const refetch = jest.fn()
+  mockUseCollectionPoints.mockReturnValue({
+    data: undefined,
+    isError: true,
+    refetch,
+  })
+  const onChange = setup({ value: '9999999' })
+  expect(screen.queryByText(/não encontrado/)).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByLabelText('Equipamento 1'))
+  expect(
+    screen.getByText('Não foi possível carregar a lista de equipamentos.'),
+  ).toBeInTheDocument()
+  expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  expect(refetch).toHaveBeenCalled()
+
+  await userEvent.type(screen.getByPlaceholderText(/Código, local/), '55')
+  await userEvent.click(screen.getByRole('option', { name: 'Usar 0000055' }))
+  expect(onChange).toHaveBeenCalledWith('0000055')
+})
+
+it('trata lista vazia como indisponível, sem acusar código inexistente', async () => {
+  mockUseCollectionPoints.mockReturnValue({ data: [], refetch: jest.fn() })
+  setup({ value: '9999999' })
+  expect(screen.queryByText(/não encontrado/)).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByLabelText('Equipamento 1'))
+  expect(
+    screen.getByText('Não foi possível carregar a lista de equipamentos.'),
+  ).toBeInTheDocument()
+})
+
 it('não avisa enquanto a lista não carregou', () => {
   mockUseCollectionPoints.mockReturnValue({ data: undefined })
   setup({ value: '9999999' })

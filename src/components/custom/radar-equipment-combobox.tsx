@@ -53,17 +53,20 @@ export function RadarEquipmentCombobox({
   name,
   triggerRef,
 }: Props) {
-  const { data: points } = useCollectionPoints()
+  const { data: points, isError, refetch } = useCollectionPoints()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+
+  // Lista vazia é tratada como falha: sem ela, todo código seria acusado como inexistente.
+  const unavailable = isError || points?.length === 0
 
   const byCode = useMemo(
     () => new Map((points ?? []).map((p) => [p.cetRioCode, p])),
     [points],
   )
   const knownCodes = useMemo(
-    () => (points ? new Set(byCode.keys()) : null),
-    [points, byCode],
+    () => (points && !unavailable ? new Set(byCode.keys()) : null),
+    [points, unavailable, byCode],
   )
 
   const { items, total } = useMemo(
@@ -136,7 +139,20 @@ export function RadarEquipmentCombobox({
               onValueChange={setSearch}
             />
             <CommandList>
-              {items.length === 0 && !canUseTyped ? (
+              {unavailable ? (
+                <div className="space-y-1 p-2 text-center text-sm text-muted-foreground">
+                  <p>Não foi possível carregar a lista de equipamentos.</p>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => refetch()}
+                  >
+                    Tentar de novo
+                  </Button>
+                </div>
+              ) : items.length === 0 && !canUseTyped ? (
                 <CommandEmpty className="p-2 text-center text-sm text-muted-foreground">
                   {points ? 'Nenhum equipamento encontrado' : 'Carregando…'}
                 </CommandEmpty>
