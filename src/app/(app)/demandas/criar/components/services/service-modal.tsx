@@ -639,6 +639,7 @@ function BuscaPorRadarForm({
                     render={({ field }) => (
                       <RadarEquipmentCombobox
                         ariaLabel={`Equipamento ${index + 1}`}
+                        popoverContentClassName="z-[120]"
                         className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
                         value={field.value ?? ''}
                         onChange={field.onChange}

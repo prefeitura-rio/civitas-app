@@ -77,13 +77,11 @@ function ServicosSearchPeriodInputs({
   periodEnd,
   readOnly,
   onPatch,
-  minDate,
 }: {
   periodStart: string | null | undefined
   periodEnd: string | null | undefined
   readOnly?: boolean
   onPatch: (next: ServicosPeriodPatch) => void
-  minDate?: Date
 }) {
   const startDate = isoToDateValue(periodStart)
   const endDate = isoToDateValue(periodEnd)
@@ -107,7 +105,6 @@ function ServicosSearchPeriodInputs({
           }
           onPatch({ period_start: newPeriodStart, period_end: nextPeriodEnd })
         }}
-        fromDate={minDate}
         toDate={endDate}
         timePickerDisableFuture={false}
         disabled={readOnly}
@@ -130,7 +127,7 @@ function ServicosSearchPeriodInputs({
           }
           onPatch({ period_start: nextPeriodStart, period_end: newPeriodEnd })
         }}
-        fromDate={startDate ?? minDate}
+        fromDate={startDate}
         timePickerDisableFuture={false}
         disabled={readOnly}
         placeholder="Fim"

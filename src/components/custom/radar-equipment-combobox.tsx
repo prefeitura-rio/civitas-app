@@ -36,6 +36,8 @@ type Props = {
   savedCodes?: readonly string[]
   ariaLabel: string
   className?: string
+  /** Classes extras da lista; use z-[120] dentro do drawer, que fica acima do z-50 padrão. */
+  popoverContentClassName?: string
   name?: string
   triggerRef?: Ref<HTMLButtonElement>
 }
@@ -47,6 +49,7 @@ export function RadarEquipmentCombobox({
   savedCodes,
   ariaLabel,
   className,
+  popoverContentClassName,
   name,
   triggerRef,
 }: Props) {
@@ -119,7 +122,11 @@ export function RadarEquipmentCombobox({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className={`w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0 ${styles.popover}`}
+          className={cn(
+            'w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0',
+            styles.popover,
+            popoverContentClassName,
+          )}
         >
           <Command shouldFilter={false} className={styles.command}>
             <CommandInput

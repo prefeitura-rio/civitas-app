@@ -11,7 +11,6 @@ type BaseProps = {
   onChangeStart: (value: string) => void
   onChangeEnd: (value: string) => void
   disabled?: boolean
-  minDate?: Date
 }
 
 function stringToDateValue(value: string | null | undefined): Date | undefined {
@@ -36,7 +35,6 @@ function SearchPeriodDateTimeFields({
   onChangeStart,
   onChangeEnd,
   disabled = false,
-  minDate,
 }: BaseProps) {
   const startDate = stringToDateValue(startValue)
   const endDate = stringToDateValue(endValue)
@@ -62,7 +60,6 @@ function SearchPeriodDateTimeFields({
             onChangeStart(nextStart)
             if (nextEnd !== endValue) onChangeEnd(nextEnd)
           }}
-          fromDate={minDate}
           toDate={endDate}
           timePickerDisableFuture={false}
           disabled={disabled}
@@ -87,7 +84,7 @@ function SearchPeriodDateTimeFields({
             if (nextStart !== startValue) onChangeStart(nextStart)
             onChangeEnd(nextEnd)
           }}
-          fromDate={startDate ?? minDate}
+          fromDate={startDate}
           timePickerDisableFuture={false}
           disabled={disabled}
           placeholder="Fim"
@@ -123,7 +120,6 @@ export function PeriodFieldsCalendarStyle({
   onChangeStart,
   onChangeEnd,
   disabled = false,
-  minDate,
 }: BaseProps) {
   return (
     <SearchPeriodDateTimeFields
@@ -132,7 +128,6 @@ export function PeriodFieldsCalendarStyle({
       onChangeStart={onChangeStart}
       onChangeEnd={onChangeEnd}
       disabled={disabled}
-      minDate={minDate}
     />
   )
 }
