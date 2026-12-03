@@ -20,6 +20,10 @@ import {
   putTicketRelatorioDemanda,
 } from '@/http/tickets/ticket-relatorio-demanda'
 import { isApiError } from '@/lib/api'
+import {
+  isTicketPayloadTooLargeError,
+  ticketPayloadTooLargeMessage,
+} from '@/utils/error-handlers'
 import { toBrowserTicketReportHtml } from '@/utils/ticket-report-images'
 
 import styles from '../ticket-detail.module.css'
@@ -175,6 +179,10 @@ export const TicketDetailTabRelatorioDemanda = forwardRef<
       toast.success('Relatório de demanda gravado.')
     },
     onError: (err: unknown) => {
+      if (isTicketPayloadTooLargeError(err)) {
+        toast.error(ticketPayloadTooLargeMessage)
+        return
+      }
       const msg = isApiError(err)
         ? (err.response?.data as { detail?: string } | undefined)?.detail
         : undefined
