@@ -33,20 +33,14 @@ export type ServicePlateSearchOut = {
   attachments?: TicketAttachmentOut[]
 }
 
-export type ServiceRadarSearchPlateOut = {
-  id: string
-  created_at: string
-  plate: string
-}
-
 export type ServiceRadarSearchOut = {
   id: string
   created_at: string
   completed?: boolean
   period_start?: string | null
   period_end?: string | null
-  plates: ServiceRadarSearchPlateOut[]
-  radar_address?: string | null
+  plate?: string | null
+  collection_point_ids: string[]
   orientation?: string | null
   attachments?: TicketAttachmentOut[]
 }

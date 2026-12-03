@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { radarSearchPeriodError } from '@/utils/radar-search-period'
 import { validateCPF } from '@/utils/validate-cpf'
 
 import { TICKET_CREATE_STRING_LIMITS as L } from './ticket-create.constant'
@@ -56,16 +57,27 @@ export const servicePlateSearchSchema = z.object({
   plates: z.array(z.string()).default([]),
 })
 
-export const serviceRadarSearchSchema = z.object({
-  period_start: z.string().optional().nullable(),
-  period_end: z.string().optional().nullable(),
-  plates: z.array(z.string()).default([]),
-  orientation: z
-    .string()
-    .max(50_000, 'Máximo de 50000 caracteres')
-    .optional()
-    .nullable(),
-})
+const toDate = (value?: string | null) => (value ? new Date(value) : null)
+
+export const serviceRadarSearchSchema = z
+  .object({
+    period_start: z.string().optional().nullable(),
+    period_end: z.string().optional().nullable(),
+    plate: z.string().optional().nullable(),
+    collection_point_ids: z.array(z.string()).default([]),
+    orientation: z
+      .string()
+      .max(50_000, 'Máximo de 50000 caracteres')
+      .optional()
+      .nullable(),
+  })
+  .superRefine((value, ctx) => {
+    const message = radarSearchPeriodError(
+      toDate(value.period_start),
+      toDate(value.period_end),
+    )
+    if (message) ctx.addIssue({ code: 'custom', message, path: ['period_end'] })
+  })
 
 export const serviceElectronicFenceSchema = z.object({
   plates: z.array(z.string()).default([]),

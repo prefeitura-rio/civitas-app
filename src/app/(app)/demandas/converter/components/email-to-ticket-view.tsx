@@ -799,7 +799,7 @@ export function EmailToTicketView() {
                             </PopoverTrigger>
 
                             <PopoverContent
-                              className={`w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
+                              className={`z-40 w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
                             >
                               <Command
                                 shouldFilter={false}
@@ -1326,7 +1326,7 @@ export function EmailToTicketView() {
                               </PopoverTrigger>
 
                               <PopoverContent
-                                className={`w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
+                                className={`z-40 w-[var(--radix-popover-trigger-width)] p-0 ${styles.associarChamadoPopover}`}
                               >
                                 <Command
                                   shouldFilter={false}
@@ -2142,9 +2142,10 @@ export function EmailToTicketView() {
         }}
         onSaveBuscaPorRadar={(value, editIndex) => {
           const normalized = {
-            plates: (value.plates ?? [])
-              .map((p) => p.trim())
-              .filter((p) => p.length > 0),
+            plate: nullIfEmpty(value.plate),
+            collection_point_ids: (value.collection_point_ids ?? [])
+              .map((id) => id.trim())
+              .filter(Boolean),
             period_start: nullIfEmpty(value.period_start),
             period_end: nullIfEmpty(value.period_end),
             orientation: nullIfEmpty(value.orientation),

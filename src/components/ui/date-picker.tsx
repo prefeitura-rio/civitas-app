@@ -26,6 +26,8 @@ interface DatePickerProps {
   toDate?: Date
   /** Só aplica quando `type` é `datetime-local`. Padrão: true (comportamento anterior). */
   timePickerDisableFuture?: boolean
+  timePickerMinDateTime?: Date
+  timePickerMaxDateTime?: Date
   disabled?: boolean
   placeholder?: string
   popoverContentClassName?: string
@@ -43,6 +45,8 @@ export function DatePicker({
   fromDate,
   toDate,
   timePickerDisableFuture = true,
+  timePickerMinDateTime,
+  timePickerMaxDateTime,
   disabled = false,
   placeholder = 'Escolha uma data', // Default placeholder
   popoverContentClassName,
@@ -123,6 +127,8 @@ export function DatePicker({
             <div className="flex items-center justify-center gap-2">
               <TimePicker
                 disableFuture={timePickerDisableFuture}
+                minDateTime={timePickerMinDateTime}
+                maxDateTime={timePickerMaxDateTime}
                 value={value}
                 defaultValue={value}
                 onChange={onChange}
