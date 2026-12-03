@@ -1,3 +1,4 @@
+import { serializeTicketFormPayload } from '@/http/tickets/ticket-form-payload'
 import { api, isApiError } from '@/lib/api'
 
 /** Resposta GET/PUT `/tickets/{id}/demand-report`. */
@@ -36,7 +37,7 @@ export async function putTicketRelatorioDemanda(
   files: File[] = [],
 ) {
   const form = new FormData()
-  form.append('payload', JSON.stringify(body))
+  form.append('payload', serializeTicketFormPayload(body))
   for (const f of files) {
     form.append('files', f)
   }

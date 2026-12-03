@@ -19,6 +19,24 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
+    title: '3 de Dezembro de 2026',
+    subCards: [
+      {
+        tag: 'Corrigido',
+        title: 'Aviso de conteúdo grande demais nas demandas',
+        content: (
+          <p>
+            O relatório da demanda, o parecer e o formulário da demanda aceitam
+            até 1 MB de conteúdo. Acima disso, o que costuma acontecer ao colar
+            texto formatado de outros programas, o sistema agora avisa o motivo
+            em vez de mostrar um erro sem explicação. Nesse caso, reduza o texto
+            ou envie o material como anexo.
+          </p>
+        ),
+      },
+    ],
+  },
+  {
     title: '1 de Dezembro de 2026',
     subCards: [
       {
