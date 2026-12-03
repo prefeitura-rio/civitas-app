@@ -71,7 +71,7 @@ const columns = [
   { title: 'Placa', width: '15%', key: 'plate' },
   { title: 'Equipamento', width: '15%', key: 'equipmentCode' },
   { title: 'Velocidade [Km/h]', width: '20%', key: 'speed' },
-  { title: 'Possível permanência até', width: '25%', key: 'parado' },
+  { title: 'Possivelmente parado até', width: '25%', key: 'parado' },
 ] as const
 
 export type GroupedDetection = {
@@ -133,7 +133,13 @@ export function RadarReportDocument({
               longitude={group.radars[0].longitude}
               location={group.location}
               radarIds={group.radars.map((r) => r.cetRioCode)}
-              totalDetections={group.detections.length}
+              totalPlates={
+                new Set(
+                  group.detections
+                    .map(({ plate }) => plate.trim().toUpperCase())
+                    .filter(Boolean),
+                ).size
+              }
               plate={parameters.plate}
             />
             {group.detections.length > 0 ? (

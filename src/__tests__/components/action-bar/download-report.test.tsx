@@ -295,7 +295,7 @@ describe('DownloadReport', () => {
           'Endereço',
           'Latitude',
           'Longitude',
-          'Possível permanência até',
+          'Possivelmente parado até',
           'Detecções na possível permanência',
           'Duração da possível permanência (min)',
         ],
@@ -365,7 +365,7 @@ describe('DownloadReport', () => {
       expect(dataRows[0][headers.indexOf('Data e Hora')]).toBe(
         '17/11/2026 23:55:00',
       )
-      expect(dataRows[0][headers.indexOf('Possível permanência até')]).toBe(
+      expect(dataRows[0][headers.indexOf('Possivelmente parado até')]).toBe(
         '18/11/2026 00:10:00',
       )
       expect(

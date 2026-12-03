@@ -44,7 +44,7 @@ it.each([DetectionsTable, EnhancedDetectionsTable])(
 
     const flaggedRow = screen.getByText('18/11/2026 09:08:04').closest('tr')!
     const normalRow = screen.getByText('EFG4H56').closest('tr')!
-    expect(screen.getByText('Possível permanência até')).toBeInTheDocument()
+    expect(screen.getByText('Possivelmente parado até')).toBeInTheDocument()
     expect(screen.getAllByRole('row')).toHaveLength(3)
     expect(
       within(flaggedRow).getByText('18/11/2026 09:08:04'),

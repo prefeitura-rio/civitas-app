@@ -19,24 +19,25 @@ const styles = StyleSheet.create({
 export function ReportPossibleStayDescription() {
   return (
     <View style={styles.container}>
-      <Text style={styles.strong}>Possível permanência</Text>
+      <Text style={styles.strong}>Veículo Possivelmente Parado:</Text>
       <Text style={styles.paragraph}>
-        Identifica detecções consecutivas da mesma placa em um equipamento de
-        leitura LPR, em intervalo inferior a 10 minutos, indicando possível
-        permanência (ex.: veículos parados ou estacionados). No relatório, a
-        informação aparece na coluna como{' '}
+        Essa função tem por objetivo sinalizar quando um veículo possivelmente
+        está parado, identificando detecções consecutivas da mesma placa em um
+        mesmo equipamento de leitura LPR, em um intervalo inferior a 10 minutos.
+      </Text>
+      <Text style={styles.paragraph}>
+        No relatório, a informação aparece na coluna como{' '}
         <Text style={styles.strong}>
-          “Possível permanência até: [data/hora] – [quantidade] detecções”
+          “Possivelmente parado até: (data/hora) – (quantidade) detecções”
         </Text>
         , indicando o horário da última leitura da sequência e o total de
-        registros no intervalo.
+        registros realizados no intervalo.
       </Text>
       <Text style={styles.paragraph}>
         <Text style={styles.strong}>Importante:</Text> a indicação não confirma
-        que o veículo esteve parado ou estacionado no local. Ela identifica,
-        objetivamente, uma sequência de leituras da mesma placa em um mesmo
-        ponto ou em pontos próximos, com intervalos muito curtos entre as
-        detecções.
+        que o veículo esteve parado ou estacionado no local. Ela representa um
+        indício baseado na recorrência de leituras da mesma placa em um mesmo
+        equipamento, com intervalos inferiores a 10 minutos entre as detecções.
       </Text>
     </View>
   )

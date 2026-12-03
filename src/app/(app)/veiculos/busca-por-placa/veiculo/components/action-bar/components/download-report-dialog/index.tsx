@@ -286,9 +286,11 @@ export function DownloadReportDialog() {
                             point.cloneAlert ? 'Sim' : 'Não',
                         },
                         {
-                          header: 'Possível permanência',
+                          header: 'Possivelmente parado',
                           getValue: ({ point }: TripsCsvColumnContext) =>
-                            point.possibleStayToNext ? 'Sim' : 'Não',
+                            point.possibleStayToNext
+                              ? `Possivelmente parado: ${point.stayDetectionCount ?? 1} detecções consecutivas no mesmo local`
+                              : 'Não',
                         },
                         {
                           header: 'Detecções na possível permanência',

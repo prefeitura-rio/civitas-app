@@ -25,14 +25,14 @@ export function PossibleStayBadge({
       }
     >
       <Tooltip
-        text={`Possível permanência: ${point.stayDetectionCount ?? 1} ${(point.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'} no mesmo ponto ou em pontos próximos ao longo de ${point.stayDurationMinutes ?? 0} min. Isso pode indicar permanência na região, mas não confirma que o veículo ficou parado.`}
+        text={`Possivelmente parado: ${point.stayDetectionCount ?? 1} ${(point.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'} no mesmo ponto ou em pontos próximos ao longo de ${point.stayDurationMinutes ?? 0} min. Isso pode indicar permanência na região, mas não confirma que o veículo ficou parado.`}
         asChild
       >
         <button
           type="button"
           aria-label={
             stacked
-              ? `Possível permanência: ${point.stayDetectionCount ?? 1} ${(point.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'}`
+              ? `Possivelmente parado: ${point.stayDetectionCount ?? 1} ${(point.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'}`
               : undefined
           }
           className={
@@ -50,7 +50,7 @@ export function PossibleStayBadge({
               <span className="text-[10px]">det.</span>
             </>
           ) : (
-            `Possível permanência · ${point.stayDetectionCount ?? 1} ${(point.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'}`
+            `Possivelmente parado · ${point.stayDetectionCount ?? 1} ${(point.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'}`
           )}
         </button>
       </Tooltip>

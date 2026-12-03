@@ -12,7 +12,7 @@ interface RadarReportCoverProps {
   longitude: number
   fromDate: Date
   toDate: Date
-  totalDetections: number
+  totalPlates: number
   colors?: string[]
   brandModels?: string[]
   plate?: string
@@ -40,7 +40,7 @@ export function RadarReportCover({
   location,
   fromDate,
   toDate,
-  totalDetections,
+  totalPlates,
   brandModels,
   colors,
   plate,
@@ -68,7 +68,7 @@ export function RadarReportCover({
     },
     {
       label: 'Total de placas detectadas:',
-      value: totalDetections,
+      value: totalPlates,
     },
     {
       label: 'Equipamentos:',

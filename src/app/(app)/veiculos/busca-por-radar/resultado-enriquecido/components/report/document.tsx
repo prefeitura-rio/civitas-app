@@ -73,7 +73,7 @@ const columns = [
   { title: 'Ano Modelo', width: '8%', key: 'modelYear' },
   { title: 'Equipamento', width: '12%', key: 'equipmentCode' },
   { title: 'Velocidade [Km/h]', width: '10%', key: 'speed' },
-  { title: 'Possível permanência até', width: '18%', key: 'parado' },
+  { title: 'Possivelmente parado até', width: '18%', key: 'parado' },
 ] as const
 
 export type GroupedEnhancedDetection = {
@@ -137,7 +137,13 @@ export function RadarReportDocument({
               longitude={group.radars[0].longitude}
               location={group.location}
               radarIds={group.radars.map((r) => r.cetRioCode)}
-              totalDetections={group.detections.length}
+              totalPlates={
+                new Set(
+                  group.detections
+                    .map(({ plate }) => plate.trim().toUpperCase())
+                    .filter(Boolean),
+                ).size
+              }
               brandModels={parameters.brandModels}
               colors={parameters.colors}
               plate={parameters.plate}
