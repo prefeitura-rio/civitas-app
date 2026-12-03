@@ -5,7 +5,7 @@ import React from 'react'
 import { ReportFooter } from '@/components/custom/report-footer'
 import { ReportHeader } from '@/components/custom/report-header'
 import type { DetectionDTO } from '@/hooks/useQueries/useRadarsSearch'
-import type { CollectionPoint, RadarDetection } from '@/models/entities'
+import type { CollectionPoint } from '@/models/entities'
 
 import { RadarReportCover } from './components/cover'
 import { RadarReportEmptyResult } from './components/radar-report-empty-result'
@@ -68,14 +68,15 @@ const styles = StyleSheet.create({
 const columns = [
   { title: 'Data e Hora', width: '25%', key: 'timestamp' },
   { title: 'Placa', width: '15%', key: 'plate' },
-  { title: 'Equipamento', width: '15%', key: 'equipmentCode' },
-  { title: 'Velocidade [Km/h]', width: '20%', key: 'speed' },
-]
+  { title: 'Informações do veículo', width: '60%', key: 'vehicleInfo' },
+] as const
+
+export type ReportDetection = DetectionDTO & { vehicleInfo: string }
 
 export type GroupedDetection = {
   location: string
   radars: CollectionPoint[]
-  detections: DetectionDTO[]
+  detections: ReportDetection[]
 }
 
 export interface RadarReportDocumentProps {
@@ -89,8 +90,8 @@ export interface RadarReportDocumentProps {
 }
 
 // Function to remove duplicate detections
-const removeDuplicates = (detections: DetectionDTO[]) => {
-  const uniqueDetections = new Map<string, DetectionDTO>()
+const removeDuplicates = (detections: ReportDetection[]) => {
+  const uniqueDetections = new Map<string, ReportDetection>()
   detections.forEach((detection) => {
     const key = `${detection.timestamp}-${detection.plate}-${detection.equipmentCode}-${detection.lane}-${detection.speed}`
     if (!uniqueDetections.has(key)) {
@@ -149,28 +150,29 @@ export function RadarReportDocument({
                     ))}
                   </View>
 
-                  {group.detections.map((row, i) => {
-                    return (
-                      <View key={i} style={styles.tableRow} wrap={false}>
-                        {columns.map((column, j) => (
-                          <Text
-                            key={j}
-                            style={{
-                              ...styles.tableData,
-                              width: column.width,
-                            }}
-                          >
-                            {column.key === 'timestamp'
-                              ? format(row.timestamp, 'dd/MM/yyyy HH:mm:ss')
-                              : column.key === 'plate' &&
-                                  row[column.key as keyof RadarDetection] === ''
-                                ? '-------'
-                                : row[column.key as keyof RadarDetection]}
-                          </Text>
-                        ))}
-                      </View>
-                    )
-                  })}
+                  {group.detections.map((row, rowIndex) => (
+                    <View
+                      key={`${row.timestamp}-${row.plate}-${rowIndex}`}
+                      style={styles.tableRow}
+                      wrap={false}
+                    >
+                      {columns.map((column, j) => (
+                        <Text
+                          key={j}
+                          style={{
+                            ...styles.tableData,
+                            width: column.width,
+                          }}
+                        >
+                          {column.key === 'timestamp'
+                            ? format(row.timestamp, 'dd/MM/yyyy HH:mm:ss')
+                            : column.key === 'plate'
+                              ? row.plate || '-------'
+                              : row.vehicleInfo || 'Não informado'}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
                 </View>
                 {filteredData.length > 1 ? (
                   <Text

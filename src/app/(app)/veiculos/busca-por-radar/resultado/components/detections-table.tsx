@@ -45,11 +45,6 @@ export function DetectionsTable({ data, isLoading }: DetectionsTableProps) {
       cell: ({ row }) => <span>{row.getValue('location')}</span>,
     },
     {
-      accessorKey: 'speed',
-      header: () => <Label className="text-right">Velocidade [Km/h]</Label>,
-      cell: ({ row }) => <span>{row.getValue('speed')}</span>,
-    },
-    {
       id: 'actions',
       header: () => <Label></Label>,
       cell: ({ row }) => (

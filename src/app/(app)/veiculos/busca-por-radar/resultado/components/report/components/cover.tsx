@@ -267,6 +267,7 @@ export function RadarReportCover({
     <View style={styles.container}>
       <Text style={styles.h1}>Informações gerais sobre o relatório</Text>
       <Text style={styles.bulletTitle}>Estrutura do relatório:</Text>
+      <Text>{'\n'}</Text>
       <Text style={styles.normalBulletTitle}>
         Este relatório apresenta os dados de passagens de veículos com base em
         uma busca realizada por equipamento de LPR ou por um conjunto desses
@@ -277,6 +278,7 @@ export function RadarReportCover({
         documento é gerado automaticamente pelo sistema, sem interferência
         humana. Todo esse documento é auditável.
       </Text>
+      <Text>{'\n'}</Text>
       {bulletPoints.map((topic, i) => (
         <View key={i}>
           <View style={styles.bulletRow}>
@@ -313,6 +315,9 @@ export function RadarReportCover({
                       {subSubTopic.value}
                     </Text>
                   </View>
+                  {subTopic.value === 'Ausência de detecção:' && k === 0 && (
+                    <Text>{'\n'}</Text>
+                  )}
 
                   {subSubTopic.children?.map((subSubSubTopic, index) => (
                     <View key={index} style={styles.bulletSubSubSubRow}>

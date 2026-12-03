@@ -1,10 +1,17 @@
+import { pdf } from '@react-pdf/renderer'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { DownloadReport } from '@/app/(app)/veiculos/busca-por-radar/resultado/components/action-bar/components/download-report'
+import type { RadarReportDocumentProps } from '@/app/(app)/veiculos/busca-por-radar/resultado/components/report/document'
 import type { DetectionDTO } from '@/hooks/useQueries/useRadarsSearch'
 import type { UseSearchByRadarResultDynamicFilter } from '@/hooks/useSearchByRadarResultDynamicFilter'
 import { exportToCSV } from '@/utils/csv'
+import { getRadarReportVehicleInfo } from '@/utils/radar-report-vehicle-info'
+
+jest.mock('@/utils/radar-report-vehicle-info', () => ({
+  getRadarReportVehicleInfo: jest.fn(),
+}))
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -115,6 +122,7 @@ const createWrapper = () => {
 describe('DownloadReport', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(getRadarReportVehicleInfo).mockResolvedValue('GOL 2020\nPRATA')
   })
 
   it('deve renderizar o botão de download corretamente', () => {
@@ -265,7 +273,7 @@ describe('DownloadReport', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('exporta CSV com equipmentCode e sem coluna lane', async () => {
+  it('exporta CSV com informações do veículo, sem velocidade ou equipamento', async () => {
     render(
       <DownloadReport
         data={[mockDetection]}
@@ -289,8 +297,7 @@ describe('DownloadReport', () => {
         headers: [
           'Placa',
           'Data e Hora',
-          'Velocidade',
-          'Radar',
+          'Informações do veículo',
           'Endereço',
           'Latitude',
           'Longitude',
@@ -301,17 +308,98 @@ describe('DownloadReport', () => {
 
     const { headers, dataRows } = (exportToCSV as jest.Mock).mock.calls[0][1]
 
-    expect(headers).not.toContain('Faixa')
-    expect(headers).not.toContain('lane')
+    expect(getRadarReportVehicleInfo).toHaveBeenCalledWith('ABC1234')
+    expect(headers).not.toContain('Velocidade')
+    expect(headers).not.toContain('Radar')
     expect(dataRows).toHaveLength(1)
     expect(dataRows[0]).toEqual([
       'ABC1234',
       expect.stringMatching(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/),
-      60,
-      'RDR001',
+      'GOL 2020\nPRATA',
       'Local Teste',
       '-22,9068',
       '-43,1729',
+    ])
+  })
+
+  it('agrupa placas no CSV e mostra as informações do veículo na linha central', async () => {
+    const detections = [
+      mockDetection,
+      { ...mockDetection, plate: 'XYZ9876', timestamp: '2024-01-15T10:30:00Z' },
+      { ...mockDetection, timestamp: '2024-01-15T11:00:00Z' },
+      { ...mockDetection, timestamp: '2024-01-15T12:00:00Z' },
+    ]
+    jest
+      .mocked(getRadarReportVehicleInfo)
+      .mockImplementation(async (plate) =>
+        plate === 'ABC1234' ? 'GOL 2020\nPRATA' : 'ONIX 2021\nBRANCO',
+      )
+
+    render(
+      <DownloadReport
+        data={detections}
+        isLoading={false}
+        filters={{ ...mockFilters, filteredData: detections }}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByLabelText('CSV'))
+    fireEvent.click(screen.getByRole('button', { name: /obter relatório/i }))
+
+    await waitFor(() => expect(exportToCSV).toHaveBeenCalledTimes(1))
+
+    const { dataRows } = (exportToCSV as jest.Mock).mock.calls[0][1]
+    expect(dataRows.map((row: string[]) => row[0])).toEqual([
+      'ABC1234',
+      'ABC1234',
+      'ABC1234',
+      'XYZ9876',
+    ])
+    expect(dataRows.map((row: string[]) => row[2])).toEqual([
+      '',
+      'GOL 2020\nPRATA',
+      '',
+      'ONIX 2021\nBRANCO',
+    ])
+    expect(getRadarReportVehicleInfo).toHaveBeenCalledTimes(2)
+  })
+
+  it('inclui informações do veículo no PDF e consulta cada placa uma vez', async () => {
+    render(
+      <DownloadReport
+        data={[
+          mockDetection,
+          { ...mockDetection, timestamp: '2024-01-15T11:00:00Z' },
+        ]}
+        isLoading={false}
+        filters={{
+          ...mockFilters,
+          filteredData: [
+            mockDetection,
+            { ...mockDetection, timestamp: '2024-01-15T11:00:00Z' },
+          ],
+        }}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: /obter relatório/i }))
+
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1))
+    expect(getRadarReportVehicleInfo).toHaveBeenCalledTimes(1)
+
+    const document = jest.mocked(pdf).mock
+      .calls[0][0] as React.ReactElement<RadarReportDocumentProps>
+    expect(document.props.data[0].detections).toEqual([
+      expect.objectContaining({
+        vehicleInfo: 'GOL 2020\nPRATA',
+      }),
+      expect.objectContaining({
+        vehicleInfo: 'GOL 2020\nPRATA',
+      }),
     ])
   })
 })
