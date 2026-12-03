@@ -61,27 +61,27 @@ const TRENDS_SCOPE_OPTIONS: readonly TrendsScopeOption[] = [
     tooltipItems: [
       [
         'Quadro Resumo',
-        'principais achados de todas as análises em uma página.',
+        'reúne em uma página os principais achados de todas as análises.',
       ],
       [
         'Locais e horários',
-        'mapa de frequência, dispersão semanal, heatmap dia × hora e mapas por turno.',
+        'mostra os locais, dias da semana, turnos e faixas horárias em que o veículo aparece com mais frequência.',
       ],
       [
         'Distribuição histórica',
-        'série temporal diária, recorrência por logradouro e sparklines.',
+        'acompanha como as passagens se distribuem ao longo do período, diferenciando presença recorrente de aparições pontuais.',
       ],
       [
         'Hiatos de atividade (≥ 8h)',
-        'pontos antes/depois, pares recorrentes e mapa de hiatos.',
+        'identifica intervalos longos sem registro da placa e os locais observados logo antes e depois dessas pausas.',
       ],
       [
         'Viagens',
-        'matriz origem-destino por bairro, trajetos e cadeias recorrentes.',
+        'mostra os deslocamentos entre pontos monitorados, destacando bairros de origem e destino e trajetos que se repetem.',
       ],
       [
         'Possíveis permanências',
-        'mapa dos principais locais e heatmap dia × hora por local.',
+        'aponta os locais e horários em que o veículo teve leituras seguidas no mesmo ponto por tempo prolongado.',
       ],
     ],
   },
@@ -94,19 +94,19 @@ const TRENDS_SCOPE_OPTIONS: readonly TrendsScopeOption[] = [
     tooltipItems: [
       [
         'Quadro Resumo',
-        'principais achados de todas as análises (incluindo resumo de hiatos, viagens e permanências).',
+        'reúne em uma página os principais achados de todas as análises, inclusive um resumo de hiatos, viagens e permanências.',
       ],
       [
         'Locais e horários',
-        'mapa de frequência, dispersão semanal, heatmap dia × hora e mapas por turno.',
+        'mostra os locais, dias da semana, turnos e faixas horárias em que o veículo aparece com mais frequência.',
       ],
       [
         'Distribuição histórica',
-        'série temporal diária, recorrência por logradouro e sparklines.',
+        'acompanha como as passagens se distribuem ao longo do período, diferenciando presença recorrente de aparições pontuais.',
       ],
     ],
     tooltipNote:
-      'Mais curto e rápido de consultar; omite os gráficos e tabelas detalhados de hiatos, viagens e permanências.',
+      'Mais curto e rápido de consultar: deixa de fora as seções detalhadas de hiatos, viagens e permanências.',
   },
 ]
 
@@ -459,7 +459,7 @@ export function DownloadReportDialog() {
                     disabled={
                       (formType === 'viagens' && isViagensDisabled) ||
                       (formType === 'tendencias' &&
-                        Boolean(trendsPeriodError)) ||
+                        (Boolean(trendsPeriodError) || isPendingTrends)) ||
                       (fileType === FileType.CSV && isPendingVehicle)
                     }
                     onClick={() => {
