@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 
 import { DownloadReportDialog } from '@/app/(app)/veiculos/busca-por-placa/veiculo/components/action-bar/components/download-report-dialog'
 import { generateTrendsPDFReport } from '@/http/cars/trends/generate-trends-pdf-report'
@@ -12,6 +13,14 @@ jest.mock('@/config', () => ({
   },
 }))
 
+const mockRadarsState: {
+  data: { cetRioCode: string }[] | undefined
+  isLoading: boolean
+} = {
+  data: [{ cetRioCode: 'RDR001' }],
+  isLoading: false,
+}
+
 jest.mock('@/hooks/useContexts/use-map-context', () => ({
   useMap: () => ({
     layers: {
@@ -23,21 +32,20 @@ jest.mock('@/hooks/useContexts/use-map-context', () => ({
   }),
 }))
 
+const mockSearchParams = {
+  plate: 'ABC1D23',
+  from: '2026-03-01T00:00:00Z',
+  to: '2026-03-10T23:59:59Z',
+}
+
 jest.mock('@/hooks/useParams/useCarPathsSearchParams', () => ({
   useCarPathsSearchParams: () => ({
-    formattedSearchParams: {
-      plate: 'ABC1D23',
-      from: '2026-03-01T00:00:00Z',
-      to: '2026-03-10T23:59:59Z',
-    },
+    formattedSearchParams: mockSearchParams,
   }),
 }))
 
 jest.mock('@/hooks/useQueries/useCollectionPoints', () => ({
-  useCollectionPoints: () => ({
-    data: [{ cetRioCode: 'RDR001' }],
-    isLoading: false,
-  }),
+  useCollectionPoints: () => mockRadarsState,
 }))
 
 jest.mock('@/hooks/useQueries/useReportVehicle', () => ({
@@ -63,6 +71,7 @@ jest.mock(
 )
 
 jest.mock('@/http/cars/trends/generate-trends-pdf-report', () => ({
+  ...jest.requireActual('@/http/cars/trends/generate-trends-pdf-report'),
   generateTrendsPDFReport: jest.fn(),
 }))
 
@@ -87,6 +96,10 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockConfig.enableTrendsReport = true
+    mockRadarsState.data = [{ cetRioCode: 'RDR001' }]
+    mockRadarsState.isLoading = false
+    mockSearchParams.from = '2026-03-01T00:00:00Z'
+    mockSearchParams.to = '2026-03-10T23:59:59Z'
   })
 
   it('esconde Relatório de Tendências quando a feature flag está desligada', () => {
@@ -158,9 +171,11 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
     })
   })
 
-  it('exibe erro e botão Fechar quando a geração falha', async () => {
+  it('exibe a mensagem de erro detalhada e botão Fechar quando a geração falha', async () => {
     ;(generateTrendsPDFReport as jest.Mock).mockRejectedValue(
-      new Error('Falha de rede'),
+      new Error(
+        'Dados insuficientes para gerar o Relatório de Tendências: foram encontradas 4 detecções em 2 dias distintos.',
+      ),
     )
 
     render(<DownloadReportDialog />, { wrapper: createWrapper() })
@@ -171,9 +186,7 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(
-          'Erro ao gerar relatório de tendências. Por favor, tente novamente.',
-        ),
+        screen.getByText(/Dados insuficientes para gerar o Relatório/i),
       ).toBeInTheDocument()
     })
 
@@ -181,9 +194,7 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByText(
-          'Erro ao gerar relatório de tendências. Por favor, tente novamente.',
-        ),
+        screen.queryByText(/Dados insuficientes para gerar o Relatório/i),
       ).not.toBeInTheDocument()
     })
   })
@@ -232,5 +243,83 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
     expect(screen.queryByText('Escopo do relatório:')).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
     expect(screen.getByText('Escopo do relatório:')).toBeInTheDocument()
+  })
+
+  it('mantém o botão de relatórios habilitado enquanto radares carregam e trava apenas viagens', () => {
+    mockRadarsState.data = undefined
+    mockRadarsState.isLoading = true
+
+    render(<DownloadReportDialog />, { wrapper: createWrapper() })
+
+    const trigger = screen.getByRole('button')
+    expect(trigger).not.toBeDisabled()
+    fireEvent.click(trigger)
+
+    expect(
+      screen.getByLabelText('Relatório de Pontos de Detecção (viagens)'),
+    ).toBeDisabled()
+    expect(screen.getByLabelText('Relatório de Tendências')).toBeChecked()
+    expect(
+      screen.getByRole('button', { name: /gerar relatório/i }),
+    ).not.toBeDisabled()
+  })
+
+  it('dispara apenas uma requisição de relatório de tendências mesmo sob StrictMode', async () => {
+    ;(generateTrendsPDFReport as jest.Mock).mockResolvedValue({
+      blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+      filename: '20261201.212500000.pdf',
+    })
+
+    const Wrapper = createWrapper()
+    render(
+      <StrictMode>
+        <Wrapper>
+          <DownloadReportDialog />
+        </Wrapper>
+      </StrictMode>,
+    )
+
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
+    fireEvent.click(screen.getByRole('button', { name: /gerar relatório/i }))
+
+    await waitFor(() => {
+      expect(downloadFile).toHaveBeenCalledTimes(1)
+    })
+    expect(generateTrendsPDFReport).toHaveBeenCalledTimes(1)
+  })
+
+  it('bloqueia geração e exibe aviso quando o período é menor que 7 dias', () => {
+    mockSearchParams.from = '2026-03-01T00:00:00Z'
+    mockSearchParams.to = '2026-03-04T00:00:00Z'
+
+    render(<DownloadReportDialog />, { wrapper: createWrapper() })
+
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /período mínimo de 7 dias/i,
+    )
+    expect(
+      screen.getByRole('button', { name: /gerar relatório/i }),
+    ).toBeDisabled()
+  })
+
+  it('bloqueia geração e exibe aviso quando o período é maior que 1 ano', () => {
+    mockSearchParams.from = '2025-01-01T00:00:00Z'
+    mockSearchParams.to = '2026-03-01T00:00:00Z'
+
+    render(<DownloadReportDialog />, { wrapper: createWrapper() })
+
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByLabelText('Relatório de Tendências'))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /período máximo de 366 dias/i,
+    )
+    expect(
+      screen.getByRole('button', { name: /gerar relatório/i }),
+    ).toBeDisabled()
   })
 })
