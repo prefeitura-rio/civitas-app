@@ -19,6 +19,39 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
+    title: '1 de Dezembro de 2026',
+    subCards: [
+      {
+        tag: 'Alterado',
+        title: 'Busca por radar nas demandas',
+        content: (
+          <>
+            <p>
+              O serviço de busca por radar das demandas passou a funcionar como
+              a tela de Busca por Equipamento: um período de até 5 horas, uma
+              placa (opcional) e os equipamentos, um por campo, com o botão
+              &quot;Adicionar equipamento&quot;. Cada equipamento é escolhido
+              numa lista pesquisável por código, local ou bairro, que mostra
+              onde ele fica. Um código que não existe na lista oficial de pontos
+              de coleta é sinalizado no próprio campo e barrado ao salvar.
+            </p>
+            <p>
+              Como nos outros serviços, esses campos podem ficar em branco ao
+              criar ou converter a demanda. Para marcar a busca por radar como
+              concluída, é preciso informar o período, pelo menos um equipamento
+              e a orientação.
+            </p>
+            <p>
+              O campo &quot;Endereço do radar&quot; saiu. Os equipamentos
+              escritos nele nas demandas antigas foram trazidos para a nova
+              lista, e o dossiê em PDF mostra cada equipamento com o seu local.
+            </p>
+          </>
+        ),
+      },
+    ],
+  },
+  {
     title: '30 de Novembro de 2026',
     subCards: [
       {

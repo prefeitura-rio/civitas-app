@@ -22,6 +22,9 @@ interface TimePickerProps {
   defaultValue?: Date | null
   onChange: (date: Date) => void
   disableFuture?: boolean
+  /** Horas e minutos fora de [minDateTime, maxDateTime] (no dia de `value`) ficam desabilitados. */
+  minDateTime?: Date
+  maxDateTime?: Date
   disabled?: boolean
   selectContentClassName?: string
 }
@@ -32,6 +35,8 @@ export function TimePicker({
   onChange,
   disabled = false,
   disableFuture = false,
+  minDateTime,
+  maxDateTime,
   selectContentClassName,
 }: TimePickerProps) {
   const today = new Date()
@@ -42,13 +47,34 @@ export function TimePicker({
   todayAtMidnight?.setMilliseconds(0)
   const isValueToday = (value?.getTime() || 0) >= todayAtMidnight?.getTime()
 
+  function isOutOfRange(hours: number, minutes: number) {
+    if (!value || (!minDateTime && !maxDateTime)) return false
+    const candidate = new Date(value)
+    candidate.setHours(hours, minutes, 0, 0)
+    const floor = (date: Date) => {
+      const copy = new Date(date)
+      copy.setSeconds(0, 0)
+      return copy.getTime()
+    }
+    if (minDateTime && candidate.getTime() < floor(minDateTime)) return true
+    if (maxDateTime && candidate.getTime() > floor(maxDateTime)) return true
+    return false
+  }
+
   function shouldDisableHour(item: string) {
+    if (
+      Array.from({ length: 60 }, (_, m) => m).every((m) =>
+        isOutOfRange(Number(item), m),
+      )
+    )
+      return true
     if (!disableFuture || !isValueToday) return false
     if (Number(item) > today.getHours()) return true
     if (item === '0' && today.getHours() === 23) return true
   }
 
   function shouldDisableMinute(item: string) {
+    if (value && isOutOfRange(value.getHours(), Number(item))) return true
     if (!disableFuture || !isValueToday) return false
     if (value?.getHours() !== today.getHours()) return false
 

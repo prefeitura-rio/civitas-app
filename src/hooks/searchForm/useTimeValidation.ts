@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 
+import {
+  RADAR_SEARCH_END_BEFORE_START_MESSAGE,
+  RADAR_SEARCH_MAX_PERIOD_MS,
+} from '@/utils/radar-search-period'
+
 interface TimeValidation {
   isValid: boolean
   message: string
   duration: number
 }
-
-const FIVE_HOURS_MS = 5 * 60 * 60 * 1000
 
 export function useTimeValidation(
   startDate: Date | null,
@@ -22,7 +25,7 @@ export function useTimeValidation(
     if (!startDate || !endDate) return
 
     const timeDiff = endDate.getTime() - startDate.getTime()
-    const isValid = timeDiff > 0 && timeDiff <= FIVE_HOURS_MS
+    const isValid = timeDiff > 0 && timeDiff <= RADAR_SEARCH_MAX_PERIOD_MS
 
     const hours = Math.floor(timeDiff / (1000 * 60 * 60))
     const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60))
@@ -30,7 +33,7 @@ export function useTimeValidation(
     const message = isValid
       ? ''
       : timeDiff <= 0
-        ? 'A data/hora de fim deve ser posterior à data/hora de início'
+        ? RADAR_SEARCH_END_BEFORE_START_MESSAGE
         : `Máximo de 5 horas permitido (atual: ${hours}h ${minutes}min)`
 
     setTimeValidation({ isValid, message, duration: timeDiff })

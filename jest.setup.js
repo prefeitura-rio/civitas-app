@@ -19,6 +19,11 @@ global.ResizeObserver = jest.fn().mockImplementation(() => ({
   disconnect: jest.fn(),
 }))
 
+// jsdom não implementa scrollIntoView (o cmdk usa)
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView = jest.fn()
+}
+
 // Silenciar completamente console.error durante os testes para limpar a saída
 beforeAll(() => {
   console.error = jest.fn()

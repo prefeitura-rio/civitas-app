@@ -37,6 +37,7 @@ import styles from '../ticket-detail.module.css'
 import {
   collectAllCompletedServiceErrors,
   completionErrorsForServiceRow,
+  radarSearchPeriodErrors,
 } from '../ticket-servicos-completion'
 import {
   appendEmptyService,
@@ -328,7 +329,13 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
 
     const serviceFieldErrors = useMemo(() => {
       if (!isEditing || !draft) return {}
-      return computeCompletedServicoFieldErrors(draft)
+      const errors = computeCompletedServicoFieldErrors(draft)
+      for (const { rowId, errors: periodErrors } of radarSearchPeriodErrors(
+        draft,
+      )) {
+        errors[rowId] = { ...periodErrors, ...errors[rowId] }
+      }
+      return errors
     }, [draft, isEditing])
 
     const beginEdit = useCallback(() => {
@@ -428,6 +435,14 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
           'Preencha todos os campos dos serviços marcados como concluídos.',
         )
         setExpandedId(invalid[0]?.rowId ?? null)
+        return false
+      }
+      const invalidPeriods = radarSearchPeriodErrors(currentDraft)
+      if (invalidPeriods.length > 0) {
+        toast.error(
+          `Corrija o período da busca por radar. ${invalidPeriods[0].errors.period_start}.`,
+        )
+        setExpandedId(invalidPeriods[0].rowId)
         return false
       }
 
@@ -725,6 +740,7 @@ export const TicketDetailTabServicos = forwardRef<TicketDetailTabHandle, Props>(
                           kind={row.kind}
                           index={row.index}
                           draft={formSource}
+                          savedDraft={snapshot}
                           onChange={
                             isEditing && !saveOrUploadBusy
                               ? setDraft

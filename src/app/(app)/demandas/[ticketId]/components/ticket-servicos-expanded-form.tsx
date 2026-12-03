@@ -10,6 +10,8 @@ import {
 } from 'react'
 
 import type { OpenServiceKey } from '@/app/(app)/demandas/criar/ticket-create/ticket-create.constant'
+import { RadarEquipmentCombobox } from '@/components/custom/radar-equipment-combobox'
+import { RadarSearchPeriodPickerIso } from '@/components/custom/radar-search-period-picker'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
@@ -34,6 +36,8 @@ type Props = {
   draft: TicketServicosOut
   onChange: (next: TicketServicosOut) => void
   readOnly?: boolean
+  /** Estado gravado no servidor: códigos de equipamento já salvos não são conferidos de novo. */
+  savedDraft?: TicketServicosOut | null
   /** Erros de validação quando o serviço está como concluído (ex.: `period_start`, `plates.0.plate`). */
   fieldErrors?: Record<string, string> | null
 }
@@ -138,6 +142,7 @@ export function ServicosExpandedForm({
   draft,
   onChange,
   readOnly,
+  savedDraft,
   fieldErrors,
 }: Props) {
   const patch = (fn: (n: TicketServicosOut) => void) => {
@@ -279,11 +284,13 @@ export function ServicosExpandedForm({
         <div className={styles.servicosFields}>
           <div className={styles.servicosFieldBlock}>
             <span className={styles.servicosFieldLabel}>Período da busca</span>
-            <ServicosSearchPeriodInputs
+            <RadarSearchPeriodPickerIso
               periodStart={item.period_start}
               periodEnd={item.period_end}
-              readOnly={readOnly}
-              onPatch={(p) =>
+              disabled={readOnly}
+              className="gap-2"
+              triggerClassName={styles.servicosDateTimeInput}
+              onChange={(p) =>
                 patch((n) => {
                   n.radar_search[index] = {
                     ...n.radar_search[index],
@@ -297,6 +304,97 @@ export function ServicosExpandedForm({
                 {fieldErrors?.period_start || fieldErrors?.period_end}
               </p>
             )}
+          </div>
+          <div className={styles.servicosFieldBlock}>
+            <span className={styles.servicosFieldLabel}>Placa do veículo</span>
+            <Input
+              className={`${styles.servicosInput} ${styles.servicosPlateInput}`}
+              value={maskPlateBR(item.plate ?? '')}
+              onChange={(e) =>
+                patch((n) => {
+                  n.radar_search[index] = {
+                    ...n.radar_search[index],
+                    plate: maskPlateBR(e.target.value) || null,
+                  }
+                })
+              }
+            />
+          </div>
+          <div className={styles.servicosFieldBlock}>
+            <span className={styles.servicosFieldLabel}>Equipamentos</span>
+            <div className={styles.servicosStack}>
+              {(item.collection_point_ids ?? []).map((code, ci) => (
+                <div key={ci} className={styles.servicosPlateRow}>
+                  <RadarEquipmentCombobox
+                    ariaLabel={`Equipamento ${ci + 1}`}
+                    className={styles.servicosInput}
+                    value={code}
+                    savedCodes={
+                      savedDraft?.radar_search.find((r) => r.id === item.id)
+                        ?.collection_point_ids
+                    }
+                    onChange={(digits) =>
+                      patch((n) => {
+                        const ids = [
+                          ...(n.radar_search[index].collection_point_ids ?? []),
+                        ]
+                        ids[ci] = digits
+                        n.radar_search[index] = {
+                          ...n.radar_search[index],
+                          collection_point_ids: ids,
+                        }
+                      })
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className={styles.servicosIconBtn}
+                    aria-label="Remover equipamento"
+                    title="Remover equipamento"
+                    onClick={() =>
+                      patch((n) => {
+                        n.radar_search[index] = {
+                          ...n.radar_search[index],
+                          collection_point_ids: (
+                            n.radar_search[index].collection_point_ids ?? []
+                          ).filter((_, i) => i !== ci),
+                        }
+                      })
+                    }
+                  >
+                    <Trash className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={styles.servicosAddLineBtn}
+                aria-label="Adicionar equipamento"
+                title="Adicionar equipamento"
+                onClick={() =>
+                  patch((n) => {
+                    n.radar_search[index] = {
+                      ...n.radar_search[index],
+                      collection_point_ids: [
+                        ...(n.radar_search[index].collection_point_ids ?? []),
+                        '',
+                      ],
+                    }
+                  })
+                }
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+            {fieldErrors?.collection_point_ids ? (
+              <p className="text-xs text-destructive">
+                {fieldErrors.collection_point_ids}
+              </p>
+            ) : null}
           </div>
           <div className={styles.servicosFieldBlock}>
             <span className={styles.servicosFieldLabel}>Orientação</span>
@@ -318,134 +416,6 @@ export function ServicosExpandedForm({
                 {fieldErrors.orientation}
               </p>
             ) : null}
-          </div>
-          <div className={styles.servicosFieldBlock}>
-            <span className={styles.servicosFieldLabel}>Endereço do radar</span>
-            <Textarea
-              className={styles.servicosTextarea}
-              value={item.radar_address ?? ''}
-              onChange={(e) =>
-                patch((n) => {
-                  n.radar_search[index] = {
-                    ...n.radar_search[index],
-                    radar_address: e.target.value || null,
-                  }
-                })
-              }
-              rows={3}
-            />
-            {fieldErrors?.radar_address ? (
-              <p className="text-xs text-destructive">
-                {fieldErrors.radar_address}
-              </p>
-            ) : null}
-          </div>
-          <div className={styles.servicosFieldBlock}>
-            <span className={styles.servicosFieldLabel}>Placas do veículo</span>
-            <div className={styles.servicosStack}>
-              {(item.plates ?? []).map((p, pi) => (
-                <Fragment key={p.id}>
-                  <div className={styles.servicosPlateRow}>
-                    <Input
-                      className={`${styles.servicosInput} ${styles.servicosPlateInput}`}
-                      value={p.plate ?? ''}
-                      onChange={(e) =>
-                        patch((n) => {
-                          const plates = [
-                            ...(n.radar_search[index].plates ?? []),
-                          ]
-                          plates[pi] = {
-                            ...plates[pi],
-                            plate: maskPlateBR(e.target.value),
-                          }
-                          n.radar_search[index] = {
-                            ...n.radar_search[index],
-                            plates,
-                          }
-                        })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className={styles.servicosIconBtn}
-                      onClick={() =>
-                        patch((n) => {
-                          const plates = (
-                            n.radar_search[index].plates ?? []
-                          ).filter((_, i) => i !== pi)
-                          n.radar_search[index] = {
-                            ...n.radar_search[index],
-                            plates,
-                          }
-                        })
-                      }
-                    >
-                      <Trash className="h-4 w-4" />
-                    </Button>
-                    {pi === (item.plates ?? []).length - 1 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className={styles.servicosAddLineBtn}
-                        onClick={() =>
-                          patch((n) => {
-                            n.radar_search[index] = {
-                              ...n.radar_search[index],
-                              plates: [
-                                ...(n.radar_search[index].plates ?? []),
-                                {
-                                  id: newNestedEntityId(),
-                                  created_at: nowIso(),
-                                  plate: '',
-                                },
-                              ],
-                            }
-                          })
-                        }
-                        aria-label="Adicionar placa"
-                        title="Adicionar placa"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
-                    ) : null}
-                  </div>
-                  {fieldErrors?.[`plates.${pi}.plate`] ? (
-                    <p className="text-xs text-destructive">
-                      {fieldErrors[`plates.${pi}.plate`]}
-                    </p>
-                  ) : null}
-                </Fragment>
-              ))}
-              {(item.plates ?? []).length === 0 ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={styles.servicosAddLineBtn}
-                  onClick={() =>
-                    patch((n) => {
-                      n.radar_search[index] = {
-                        ...n.radar_search[index],
-                        plates: [
-                          {
-                            id: newNestedEntityId(),
-                            created_at: nowIso(),
-                            plate: '',
-                          },
-                        ],
-                      }
-                    })
-                  }
-                  aria-label="Adicionar placa"
-                  title="Adicionar placa"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              ) : null}
-            </div>
           </div>
         </div>,
       )

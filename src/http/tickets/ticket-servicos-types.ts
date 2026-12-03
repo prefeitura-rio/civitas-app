@@ -17,8 +17,8 @@ export type TicketServicesUpsertIn = {
     completed?: boolean
     period_start?: string | null
     period_end?: string | null
-    plates: string[]
-    radar_address?: string | null
+    plate?: string | null
+    collection_point_ids: string[]
     orientation?: string | null
   }>
   electronic_fence: Array<{
