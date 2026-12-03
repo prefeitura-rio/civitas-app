@@ -36,9 +36,9 @@ it('shows a tentative label with the total detection count including the first r
   render(<PossibleStayBadge point={point} />)
 
   expect(
-    screen.getByText('Possível permanência · 5 detecções'),
+    screen.getByText('Possivelmente parado · 5 detecções'),
   ).toBeInTheDocument()
-  expect(screen.queryByText('Possível permanência · 15 min')).toBeNull()
+  expect(screen.queryByText('Possivelmente parado · 15 min')).toBeNull()
 })
 
 it.each([{}, { parado: false, total_deteccoes_parado: 0 }])(
@@ -101,17 +101,17 @@ it.each([
     )
 
     expect(
-      screen.queryAllByText('Possível permanência · 5 detecções'),
+      screen.queryAllByText('Possivelmente parado · 5 detecções'),
     ).toHaveLength((mixed ? 0 : 1) + (expanded ? 1 : 0))
     if (expanded) {
       expect(
         within(screen.getByText('10:00').parentElement!).getByText(
-          'Possível permanência · 5 detecções',
+          'Possivelmente parado · 5 detecções',
         ),
       ).toBeInTheDocument()
       expect(
         within(screen.getByText('10:15').parentElement!).queryByText(
-          /Possível permanência/,
+          /Possivelmente parado/,
         ),
       ).toBeNull()
     }
@@ -162,9 +162,9 @@ it('keeps the flag and API duration on the final detection across different trip
     </>,
   )
 
-  expect(screen.getAllByText(/Possível permanência/)).toHaveLength(1)
+  expect(screen.getAllByText(/Possivelmente parado/)).toHaveLength(1)
   expect(
-    screen.getByText('Possível permanência · 13 detecções'),
+    screen.getByText('Possivelmente parado · 13 detecções'),
   ).toBeInTheDocument()
 })
 

@@ -61,10 +61,12 @@ it('keeps trip titles and labels only the corresponding detection', () => {
   expect(screen.getByText('Viagem 25 - Parte 1 de 2:')).toBeInTheDocument()
   expect(screen.getByText('Viagem 25 - Parte 2 de 2:')).toBeInTheDocument()
   expect(
-    screen.getAllByText('Possível permanência · 200 detecções'),
+    screen.getAllByText(
+      'Possivelmente parado: 200 detecções consecutivas no mesmo local',
+    ),
   ).toHaveLength(1)
   expect(screen.getAllByText(/referente à viagem 25\./)).toHaveLength(4)
-  expect(container.textContent).not.toContain('Possível permanência 25')
+  expect(container.textContent).not.toContain('Possivelmente parado 25')
 })
 
 it('preserves the title and captions of movement trips', () => {
@@ -72,5 +74,5 @@ it('preserves the title and captions of movement trips', () => {
 
   expect(screen.getByText('Viagem 25:')).toBeInTheDocument()
   expect(screen.getAllByText(/referente à viagem 25\./)).toHaveLength(2)
-  expect(screen.queryByText(/Possível permanência/)).toBeNull()
+  expect(screen.queryByText(/Possivelmente parado/)).toBeNull()
 })

@@ -76,7 +76,7 @@ export function EnhancedDetectionsTable({
     },
     {
       accessorKey: 'parado',
-      header: () => <Label>Possível permanência até</Label>,
+      header: () => <Label>Possivelmente parado até</Label>,
       cell: ({ row }) =>
         row.original.parado ? (
           <span className="flex flex-col whitespace-nowrap">

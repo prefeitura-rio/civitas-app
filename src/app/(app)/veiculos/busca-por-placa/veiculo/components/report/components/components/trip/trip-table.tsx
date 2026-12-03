@@ -156,7 +156,7 @@ export function TripTable({ points, caption }: TripTableProps) {
                 <Text>{`${location}, ${district}; Sentido: ${direction}`}</Text>
                 {item.possibleStay && (
                   <Text style={{ color: '#087C9E', fontSize: 9, marginTop: 3 }}>
-                    {`Possível permanência · ${item.stayDetectionCount ?? 1} ${(item.stayDetectionCount ?? 1) === 1 ? 'detecção' : 'detecções'}`}
+                    {`Possivelmente parado: ${item.stayDetectionCount ?? 1} detecções consecutivas no mesmo local`}
                   </Text>
                 )}
               </View>

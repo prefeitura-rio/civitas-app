@@ -12,7 +12,7 @@ interface RadarReportCoverProps {
   longitude: number
   fromDate: Date
   toDate: Date
-  totalDetections: number
+  totalPlates: number
   plate?: string
 }
 type BulletPoint = {
@@ -235,7 +235,7 @@ export function RadarReportCover({
   location,
   fromDate,
   toDate,
-  totalDetections,
+  totalPlates,
   plate,
 }: RadarReportCoverProps) {
   const commons = [
@@ -261,7 +261,7 @@ export function RadarReportCover({
     },
     {
       label: 'Total de placas detectadas:',
-      value: totalDetections,
+      value: totalPlates,
     },
     {
       label: 'Equipamentos:',

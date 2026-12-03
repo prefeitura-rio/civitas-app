@@ -20,41 +20,50 @@ jest.mock('@/components/custom/report-footer', () => ({
 }))
 jest.mock(
   '@/app/(app)/veiculos/busca-por-radar/resultado/components/report/components/cover',
-  () => ({ RadarReportCover: () => null }),
+  () => ({
+    RadarReportCover: ({ totalPlates }: { totalPlates: number }) => (
+      <span>Total de placas detectadas: {totalPlates}</span>
+    ),
+  }),
 )
 jest.mock(
   '@/app/(app)/veiculos/busca-por-radar/resultado-enriquecido/components/report/components/cover',
-  () => ({ RadarReportCover: () => null }),
+  () => ({
+    RadarReportCover: ({ totalPlates }: { totalPlates: number }) => (
+      <span>Total de placas detectadas: {totalPlates}</span>
+    ),
+  }),
 )
+
+const radar = {
+  cetRioCode: '123',
+  company: null,
+  latitude: -22.9,
+  longitude: -43.2,
+  location: 'Rua de teste',
+  district: null,
+  direction: null,
+  lane: null,
+  lastDetectionTime: null,
+  activeInLast24Hours: true,
+}
+const detection = {
+  plate: 'ABC1D23',
+  timestamp: '2026-11-17T10:00:00-03:00',
+  speed: 0,
+  equipmentCode: '123',
+  location: 'Rua de teste',
+  latitude: -22.9,
+  longitude: -43.2,
+  lane: '',
+  brandModel: '',
+  color: '',
+  modelYear: '',
+}
 
 it.each([RadarReportDocument, EnhancedRadarReportDocument])(
   'consolidates a stay on its first reading with the end date and count (%p)',
   (Report) => {
-    const radar = {
-      cetRioCode: '123',
-      company: null,
-      latitude: -22.9,
-      longitude: -43.2,
-      location: 'Rua de teste',
-      district: null,
-      direction: null,
-      lane: null,
-      lastDetectionTime: null,
-      activeInLast24Hours: true,
-    }
-    const detection = {
-      plate: 'ABC1D23',
-      timestamp: '2026-11-17T10:00:00-03:00',
-      speed: 0,
-      equipmentCode: '123',
-      location: 'Rua de teste',
-      latitude: -22.9,
-      longitude: -43.2,
-      lane: '',
-      brandModel: '',
-      color: '',
-      modelYear: '',
-    }
     render(
       <Report
         parameters={{ from: new Date(), to: new Date(), radarIds: ['123'] }}
@@ -85,7 +94,7 @@ it.each([RadarReportDocument, EnhancedRadarReportDocument])(
       />,
     )
 
-    expect(screen.getByText('Possível permanência até')).toBeInTheDocument()
+    expect(screen.getByText('Possivelmente parado até')).toBeInTheDocument()
     expect(screen.queryByText('18/11/2026 00:10:00')).not.toBeInTheDocument()
     expect(screen.getAllByText('ABC1D23')).toHaveLength(1)
     expect(
@@ -99,5 +108,38 @@ it.each([RadarReportDocument, EnhancedRadarReportDocument])(
     expect(
       screen.queryByText(/não confirma que o veículo ficou parado/),
     ).not.toBeInTheDocument()
+  },
+)
+
+describe.each([RadarReportDocument, EnhancedRadarReportDocument])(
+  'total de placas distintas (%p)',
+  (Report) => {
+    it.each([
+      { plates: ['ABC1D23', 'ABC1D23', 'EFG4H56'], expected: 2 },
+      { plates: ['ABC1D23', ' abc1d23 ', '', '   '], expected: 1 },
+      { plates: ['', '   '], expected: 0 },
+      { plates: [], expected: 0 },
+    ])('conta $expected placas em $plates', ({ plates, expected }) => {
+      render(
+        <Report
+          parameters={{ from: new Date(), to: new Date(), radarIds: ['123'] }}
+          data={[
+            {
+              location: 'Rua de teste',
+              radars: [radar],
+              detections: plates.map((plate, index) => ({
+                ...detection,
+                plate,
+                timestamp: `2026-11-17T10:0${index}:00-03:00`,
+              })),
+            },
+          ]}
+        />,
+      )
+
+      expect(
+        screen.getByText(`Total de placas detectadas: ${expected}`),
+      ).toBeInTheDocument()
+    })
   },
 )

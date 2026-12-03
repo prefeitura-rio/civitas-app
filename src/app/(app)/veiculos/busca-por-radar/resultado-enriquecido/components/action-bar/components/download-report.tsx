@@ -275,7 +275,7 @@ export function DownloadReport({
             row.longitude.toString().replace('.', ','),
         },
         {
-          header: 'Possível permanência até',
+          header: 'Possivelmente parado até',
           getValue: ({ row }: EnrichedRadarCsvColumnContext) =>
             row.parado
               ? formatCsvDateTime(row.possibleStayUntil ?? row.timestamp)
