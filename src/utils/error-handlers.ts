@@ -21,24 +21,15 @@ function messageFromDetail(detail: unknown): string | null {
 export const ticketPayloadTooLargeMessage =
   'O conteúdo passou do tamanho máximo. Envie as imagens como anexo ou reduza o texto.'
 
-/** Payload de chamado acima do teto: recusado no front, 413 da API, ou o 400
- * do parser de form que a API devolvia antes de ter o 413. */
+/** Payload de chamado acima do teto: recusado no front ou 413 da API. */
 export function isTicketPayloadTooLargeError(error: unknown): boolean {
   if (error instanceof TicketPayloadTooLargeError) return true
-  if (!isApiError(error)) return false
-  const status = error.response?.status
+  if (!isApiError(error) || error.response?.status !== 413) return false
   const detail = error.response?.data?.detail
-  if (status === 413) {
-    return (
-      typeof detail === 'object' &&
-      detail !== null &&
-      (detail as { code?: unknown }).code === 'ticket_payload_too_large'
-    )
-  }
   return (
-    status === 400 &&
-    typeof detail === 'string' &&
-    /exceeded maximum size/i.test(detail)
+    typeof detail === 'object' &&
+    detail !== null &&
+    (detail as { code?: unknown }).code === 'ticket_payload_too_large'
   )
 }
 

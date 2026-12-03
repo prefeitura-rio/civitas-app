@@ -21,10 +21,6 @@ describe('isTicketPayloadTooLargeError', () => {
         max_bytes: 1048576,
       }),
     ],
-    [
-      '400 legado do parser',
-      apiError(400, 'Part exceeded maximum size of 1024KB.'),
-    ],
   ])('reconhece %s', (_, error) => {
     expect(isTicketPayloadTooLargeError(error)).toBe(true)
     expect(getApiErrorMessage(error)).toBe(ticketPayloadTooLargeMessage)
@@ -33,6 +29,10 @@ describe('isTicketPayloadTooLargeError', () => {
   it.each([
     ['413 sem o code', apiError(413, 'Request Entity Too Large')],
     ['400 de outro motivo', apiError(400, 'payload deve ser um JSON válido.')],
+    [
+      '400 do parser de form (acima de 2 MiB)',
+      apiError(400, 'Part exceeded maximum size of 2048KB.'),
+    ],
     ['422', apiError(422, [{ loc: ['body'] }])],
     ['erro qualquer', new Error('x')],
   ])('ignora %s', (_, error) => {
