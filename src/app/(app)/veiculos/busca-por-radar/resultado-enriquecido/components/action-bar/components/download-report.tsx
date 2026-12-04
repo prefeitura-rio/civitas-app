@@ -25,6 +25,7 @@ import type { EnhancedDetectionDTO } from '@/hooks/useQueries/useEnhancedRadarsS
 import type { UseSearchByRadarEnhancedResultDynamicFilter } from '@/hooks/useSearchByRadarEnhancedResultDynamicFilter'
 import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { downloadFile } from '@/utils/download-file'
+import { enhancedRadarReportEnabled } from '@/utils/enriched-radar-report-enabled'
 
 import {
   type GroupedEnhancedDetection,
@@ -320,10 +321,28 @@ export function DownloadReport({
 
   return (
     <Dialog>
-      <Tooltip asChild text="Baixar Relatório">
-        <span tabIndex={0}>
+      <Tooltip
+        asChild
+        text={
+          enhancedRadarReportEnabled
+            ? 'Baixar Relatório'
+            : 'Relatório enriquecido indisponível'
+        }
+      >
+        <span
+          tabIndex={0}
+          className={
+            !enhancedRadarReportEnabled
+              ? 'cursor-not-allowed opacity-30 grayscale'
+              : undefined
+          }
+        >
           <DialogTrigger asChild>
-            <Button variant="secondary" size="icon" disabled={isLoading}>
+            <Button
+              variant="secondary"
+              size="icon"
+              disabled={isLoading || !enhancedRadarReportEnabled}
+            >
               <Download className="size-4 shrink-0" />
             </Button>
           </DialogTrigger>
