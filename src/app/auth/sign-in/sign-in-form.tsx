@@ -19,8 +19,8 @@ export default function SignInForm() {
   const router = useRouter()
   const [{ errors, message, success }, handleSubmit, isPending] = useFormState(
     signInAction,
-    () => {
-      router.replace('/')
+    (state) => {
+      router.replace(state.redirectTo ?? '/')
     },
   )
   const [passwordFieldType, setPasswordFieldType] = useState<

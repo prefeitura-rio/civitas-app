@@ -97,6 +97,16 @@ api.interceptors.response.use(
       status === 403 &&
       !shouldEndSession(status, errorCode)
     ) {
+      if (errorCode === 'terms_acceptance_required') {
+        if (window.location.pathname !== '/termo-de-uso') {
+          window.location.replace('/termo-de-uso')
+        }
+
+        return new Promise(() => {
+          // Keep the session and wait for the terms screen.
+        })
+      }
+
       if (window.location.pathname !== '/forbidden') {
         window.location.href = '/forbidden'
       }

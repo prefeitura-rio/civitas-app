@@ -4,11 +4,12 @@ interface FormState {
   success: boolean
   message: string | null
   errors: Record<string, string[]> | null
+  redirectTo?: string
 }
 
 export function useFormState(
   action: (data: FormData) => Promise<FormState>,
-  onSuccess?: () => Promise<void> | void,
+  onSuccess?: (state: FormState) => Promise<void> | void,
   initialState?: FormState,
 ) {
   const [isPending, startTransition] = useTransition()
@@ -27,7 +28,7 @@ export function useFormState(
       const state = await action(data)
 
       if (state.success && onSuccess) {
-        await onSuccess()
+        await onSuccess(state)
       }
 
       setFormState(state)
