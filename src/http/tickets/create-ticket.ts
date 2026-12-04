@@ -1,8 +1,9 @@
+import { serializeTicketFormPayload } from '@/http/tickets/ticket-form-payload'
 import { api } from '@/lib/api'
 
 export async function createTicket(payload: unknown, files: File[] = []) {
   const form = new FormData()
-  form.append('payload', JSON.stringify(payload))
+  form.append('payload', serializeTicketFormPayload(payload))
 
   for (const f of files) {
     form.append('files', f)

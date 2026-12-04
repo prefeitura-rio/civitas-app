@@ -1,3 +1,4 @@
+import { serializeTicketFormPayload } from '@/http/tickets/ticket-form-payload'
 import { api } from '@/lib/api'
 
 export type TicketCommentListItem = {
@@ -27,7 +28,7 @@ export async function postTicketComment(
   files: File[] = [],
 ) {
   const form = new FormData()
-  form.append('payload', JSON.stringify(payload))
+  form.append('payload', serializeTicketFormPayload(payload))
   for (const file of files) form.append('files', file)
 
   const { data } = await api.post<boolean>(

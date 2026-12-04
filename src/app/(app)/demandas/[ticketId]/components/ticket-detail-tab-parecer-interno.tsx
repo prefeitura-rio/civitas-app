@@ -21,6 +21,10 @@ import {
   type TicketCommentListItem,
 } from '@/http/tickets/ticket-comentarios'
 import { isApiError } from '@/lib/api'
+import {
+  isTicketPayloadTooLargeError,
+  ticketPayloadTooLargeMessage,
+} from '@/utils/error-handlers'
 import { toBrowserTicketReportHtml } from '@/utils/ticket-report-images'
 
 import styles from '../ticket-detail.module.css'
@@ -145,6 +149,10 @@ export const TicketDetailTabParecerInterno = forwardRef<
       }
     },
     onError: (err: unknown) => {
+      if (isTicketPayloadTooLargeError(err)) {
+        toast.error(ticketPayloadTooLargeMessage)
+        return
+      }
       const msg = isApiError(err)
         ? (err.response?.data as { detail?: string } | undefined)?.detail
         : undefined
