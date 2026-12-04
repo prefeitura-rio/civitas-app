@@ -1,3 +1,4 @@
+import { TicketPayloadTooLargeError } from '@/http/tickets/ticket-form-payload'
 import { isApiError } from '@/lib/api'
 
 function messageFromDetail(detail: unknown): string | null {
@@ -17,7 +18,23 @@ function messageFromDetail(detail: unknown): string | null {
   return null
 }
 
+export const ticketPayloadTooLargeMessage =
+  'O conteúdo passou do tamanho máximo. Envie as imagens como anexo ou reduza o texto.'
+
+/** Payload de chamado acima do teto: recusado no front ou 413 da API. */
+export function isTicketPayloadTooLargeError(error: unknown): boolean {
+  if (error instanceof TicketPayloadTooLargeError) return true
+  if (!isApiError(error) || error.response?.status !== 413) return false
+  const detail = error.response?.data?.detail
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    (detail as { code?: unknown }).code === 'ticket_payload_too_large'
+  )
+}
+
 export function getApiErrorMessage(error: unknown): string {
+  if (isTicketPayloadTooLargeError(error)) return ticketPayloadTooLargeMessage
   if (!isApiError(error)) return genericErrorMessage
   if (error.response?.status === 500) return genericErrorMessage
   const fromDetail = messageFromDetail(error.response?.data?.detail)

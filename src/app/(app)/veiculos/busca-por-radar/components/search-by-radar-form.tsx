@@ -5,6 +5,7 @@ import { MapPinIcon } from 'lucide-react'
 import { memo } from 'react'
 
 import { InputError } from '@/components/custom/input-error'
+import { RadarSearchPeriodPicker } from '@/components/custom/radar-search-period-picker'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
@@ -16,7 +17,6 @@ import { useRadarSearchForm } from '@/hooks/searchForm'
 import { useCarRadarSearchParams } from '@/hooks/useParams/useCarRadarSearchParams'
 import { useMapLayers, useMapStore } from '@/stores/use-map-store'
 
-import { DateField } from './date-field'
 import { InputField } from './input-field'
 import { SelectedRadarsList } from './selected-radars-list'
 
@@ -32,8 +32,9 @@ export const SearchByRadarForm = memo(function SearchByRadarForm() {
     isSubmitting,
     errors,
     timeValidation,
-    MIN_DATE,
-    MAX_DATE,
+    startDate,
+    endDate,
+    setPeriod,
   } = useRadarSearchForm({
     selectedObjects,
     radars: radarsData,
@@ -51,25 +52,25 @@ export const SearchByRadarForm = memo(function SearchByRadarForm() {
           onSubmit={handleSubmit}
           className="grid grid-cols-2 gap-x-8 gap-y-2"
         >
-          <DateField
-            name="startDate"
-            control={control}
-            isSubmitting={isSubmitting}
-            errors={errors}
-            minDate={MIN_DATE}
-            maxDate={MAX_DATE}
-          />
-
-          <DateField
-            name="endDate"
-            showValidation={true}
-            control={control}
-            isSubmitting={isSubmitting}
-            errors={errors}
-            timeValidation={timeValidation}
-            minDate={MIN_DATE}
-            maxDate={MAX_DATE}
-          />
+          <div className="col-span-2 flex flex-col">
+            <RadarSearchPeriodPicker
+              start={startDate}
+              end={endDate}
+              onChange={setPeriod}
+              disabled={isSubmitting}
+              className="gap-x-8 md:grid-cols-2"
+            />
+            {(errors.startDate || errors.endDate) && (
+              <span className="mt-1 text-sm text-red-500">
+                {errors.startDate?.message || errors.endDate?.message}
+              </span>
+            )}
+            {!timeValidation.isValid && (
+              <span className="mt-1 text-sm text-red-500">
+                {timeValidation.message}
+              </span>
+            )}
+          </div>
 
           <InputField
             name="plate"

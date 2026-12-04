@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+import {
+  RADAR_SEARCH_MAX_PERIOD_MESSAGE,
+  RADAR_SEARCH_MAX_PERIOD_MS,
+} from './radar-search-period'
+
 function isPlateFormatValid(val: string) {
   // If the value contains a wildcard character, it's valid
   if (val.includes('*')) {
@@ -55,14 +60,11 @@ export const radarDateRangeSchema = z
       })
     }
 
-    // Validação de máximo 5 horas
     const timeDiff = val.to.getTime() - val.from.getTime()
-    const maxTimeDiff = 5 * 60 * 60 * 1000 // 5 horas em milissegundos
-
-    if (timeDiff > maxTimeDiff) {
+    if (timeDiff > RADAR_SEARCH_MAX_PERIOD_MS) {
       ctx.addIssue({
         code: 'custom',
-        message: 'O intervalo máximo permitido é de 5 horas',
+        message: RADAR_SEARCH_MAX_PERIOD_MESSAGE,
         path: ['to'],
       })
     }

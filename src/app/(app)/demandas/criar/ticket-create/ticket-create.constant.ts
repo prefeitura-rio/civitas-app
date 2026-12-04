@@ -30,7 +30,8 @@ export type BuscaPorPlacaDraft = {
 export type BuscaPorRadarDraft = {
   period_start: string
   period_end: string
-  plates: string[]
+  plate: string
+  collection_point_ids: string[]
   orientation: string
 }
 
@@ -159,7 +160,8 @@ export function emptyBuscaPorRadarDraft(): BuscaPorRadarDraft {
   return {
     period_start: '',
     period_end: '',
-    plates: [],
+    plate: '',
+    collection_point_ids: [],
     orientation: '',
   }
 }
@@ -168,28 +170,26 @@ export function normalizeBuscaPorRadarForForm(
   initialValue?: {
     period_start?: string | null
     period_end?: string | null
-    plates?: string[]
+    plate?: string | null
+    collection_point_ids?: string[]
     orientation?: string | null
   } | null,
 ): {
   period_start: string | null
   period_end: string | null
-  plates: string[]
+  plate: string | null
+  collection_point_ids: string[]
   orientation: string | null
 } {
   if (!initialValue) {
     return {
       period_start: null,
       period_end: null,
-      plates: [],
+      plate: null,
+      collection_point_ids: [],
       orientation: null,
     }
   }
-
-  const plates =
-    initialValue.plates != null && initialValue.plates.length > 0
-      ? [...initialValue.plates]
-      : []
 
   const orientationRaw = initialValue.orientation
   const orientation =
@@ -200,7 +200,8 @@ export function normalizeBuscaPorRadarForForm(
   return {
     period_start: initialValue.period_start ?? null,
     period_end: initialValue.period_end ?? null,
-    plates,
+    plate: initialValue.plate ?? null,
+    collection_point_ids: [...(initialValue.collection_point_ids ?? [])],
     orientation,
   }
 }

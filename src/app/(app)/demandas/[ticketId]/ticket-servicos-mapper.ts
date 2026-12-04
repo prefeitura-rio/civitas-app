@@ -5,6 +5,8 @@ import {
   type TicketServicosOut,
 } from '@/http/tickets/ticket-servicos'
 import type { TicketServicosReplaceIn } from '@/http/tickets/ticket-servicos-types'
+import { defaultRadarSearchPeriod } from '@/utils/radar-search-period'
+import { unmaskPlateBR } from '@/utils/string-formatters'
 
 const SERVICO_ROW_KEYS = [
   'plate_search',
@@ -139,10 +141,10 @@ export function ticketServicosToReplacePayload(
       completed: Boolean(x.completed),
       period_start: strOrNull(x.period_start as string | null | undefined),
       period_end: strOrNull(x.period_end as string | null | undefined),
-      plates: (x.plates ?? [])
-        .map((p) => (p.plate ?? '').trim())
+      plate: strOrNull(unmaskPlateBR(x.plate ?? '')),
+      collection_point_ids: (x.collection_point_ids ?? [])
+        .map((id) => id.trim())
         .filter(Boolean),
-      radar_address: strOrNull(x.radar_address),
       orientation: strOrNull(x.orientation),
     })),
     electronic_fence: n.electronic_fence.map((x) => ({
@@ -329,21 +331,23 @@ export function appendEmptyService(
         },
       ]
       break
-    case 'radar_search':
+    case 'radar_search': {
+      const period = defaultRadarSearchPeriod()
       next.radar_search = [
         ...next.radar_search,
         {
           id,
           created_at: created,
           completed: false,
-          period_start: null,
-          period_end: null,
-          plates: [],
-          radar_address: null,
+          period_start: period.start.toISOString(),
+          period_end: period.end.toISOString(),
+          plate: null,
+          collection_point_ids: [],
           orientation: null,
         },
       ]
       break
+    }
     case 'electronic_fence':
       next.electronic_fence = [
         ...next.electronic_fence,

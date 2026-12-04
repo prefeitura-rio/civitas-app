@@ -1,5 +1,6 @@
 import type { OpenServiceKey } from '@/app/(app)/demandas/criar/ticket-create/ticket-create.constant'
 import type { TicketServicosOut } from '@/http/tickets/ticket-servicos'
+import { radarSearchPeriodError } from '@/utils/radar-search-period'
 import { unmaskPlateBR } from '@/utils/string-formatters'
 import { validateCPF } from '@/utils/validate-cpf'
 
@@ -91,16 +92,12 @@ export function completionErrorsForServiceRow(
       if (!filledText(item.period_end)) {
         out.period_end = SERVICO_CAMPO_OBRIGATORIO
       }
+      if (!item.collection_point_ids?.some((id) => id.trim())) {
+        out.collection_point_ids = SERVICO_CAMPO_OBRIGATORIO
+      }
       if (!filledText(item.orientation)) {
         out.orientation = SERVICO_CAMPO_OBRIGATORIO
       }
-      if (!filledText(item.radar_address)) {
-        out.radar_address = SERVICO_CAMPO_OBRIGATORIO
-      }
-      ;(item.plates ?? []).forEach((p, i) => {
-        const msg = plateCompletionMessage(p.plate)
-        if (msg) out[`plates.${i}.plate`] = msg
-      })
       return out
     }
     case 'electronic_fence': {
@@ -246,6 +243,25 @@ export function completionErrorsForServiceRow(
     default:
       return out
   }
+}
+
+/**
+ * A regra do período vale para todo serviço de radar, concluído ou não, porque a API confere todos a cada
+ * salvamento: um serviço antigo com mais de 5 horas trava o salvamento da aba inteira.
+ */
+export function radarSearchPeriodErrors(draft: TicketServicosOut): {
+  rowId: string
+  errors: Record<string, string>
+}[] {
+  return (draft.radar_search ?? []).flatMap((item) => {
+    const message = radarSearchPeriodError(
+      item.period_start ? new Date(item.period_start) : null,
+      item.period_end ? new Date(item.period_end) : null,
+    )
+    return message
+      ? [{ rowId: item.id, errors: { period_start: message } }]
+      : []
+  })
 }
 
 export function collectAllCompletedServiceErrors(draft: TicketServicosOut): {

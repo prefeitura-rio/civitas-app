@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
 import {
+  RADAR_SEARCH_END_BEFORE_START_MESSAGE,
+  RADAR_SEARCH_MAX_PERIOD_MESSAGE,
+  RADAR_SEARCH_MAX_PERIOD_MS,
+} from '@/utils/radar-search-period'
+import {
   dateRangeSchema,
   optionalPlateHintSchema,
   requiredPlateHintSchema,
@@ -16,24 +21,20 @@ export const radarSearchSchema = z
       .min(1, { message: 'Campo obrigatório' }),
   })
   .superRefine((data, ctx) => {
-    // Verificar se a data de fim é posterior à data de início
     if (data.endDate <= data.startDate) {
       ctx.addIssue({
         code: 'custom',
-        message: 'A data/hora de fim deve ser posterior à data/hora de início',
+        message: RADAR_SEARCH_END_BEFORE_START_MESSAGE,
         path: ['endDate'],
       })
       return
     }
 
-    // Verificar se não excede 5 horas
     const timeDiff = data.endDate.getTime() - data.startDate.getTime()
-    const maxTimeDiff = 5 * 60 * 60 * 1000 // 5 horas em milissegundos
-
-    if (timeDiff > maxTimeDiff) {
+    if (timeDiff > RADAR_SEARCH_MAX_PERIOD_MS) {
       ctx.addIssue({
         code: 'custom',
-        message: 'O intervalo máximo permitido é de 5 horas',
+        message: RADAR_SEARCH_MAX_PERIOD_MESSAGE,
         path: ['endDate'],
       })
     }

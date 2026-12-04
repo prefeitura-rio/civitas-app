@@ -11,6 +11,8 @@ import {
   useForm,
 } from 'react-hook-form'
 
+import { RadarEquipmentCombobox } from '@/components/custom/radar-equipment-combobox'
+import { RadarSearchPeriodPickerIso } from '@/components/custom/radar-search-period-picker'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { defaultRadarSearchPeriod } from '@/utils/radar-search-period'
 import { formatCPF, maskPlateBR } from '@/utils/string-formatters'
 
 import {
@@ -366,12 +369,16 @@ function normalizePlatesMaskedForBusca(
   }
 }
 
-function normalizePlatesMaskedForRadar(
-  initial: ReturnType<typeof normalizeBuscaPorRadarForForm>,
+function normalizeRadarForForm(
+  initialValue?: TicketCreateForm['radar_search'][number],
 ) {
+  const value = normalizeBuscaPorRadarForForm(initialValue)
+  const defaultPeriod = initialValue ? null : defaultRadarSearchPeriod()
   return {
-    ...initial,
-    plates: initial.plates.map((p) => maskPlateBR(p)),
+    ...value,
+    period_start: defaultPeriod?.start.toISOString() ?? value.period_start,
+    period_end: defaultPeriod?.end.toISOString() ?? value.period_end,
+    plate: value.plate ? maskPlateBR(value.plate) : null,
   }
 }
 
@@ -537,33 +544,27 @@ function BuscaPorRadarForm({
 }: SimpleFormProps<TicketCreateForm['radar_search'][number]>) {
   const form = useForm<TicketCreateForm['radar_search'][number]>({
     resolver: zodResolver(serviceBuscaPorRadarSchema),
-    defaultValues: normalizePlatesMaskedForRadar(
-      normalizeBuscaPorRadarForForm(initialValue),
-    ),
+    defaultValues: normalizeRadarForForm(initialValue),
   })
 
   useEffect(() => {
-    form.reset(
-      normalizePlatesMaskedForRadar(
-        normalizeBuscaPorRadarForForm(initialValue),
-      ),
-    )
+    form.reset(normalizeRadarForForm(initialValue))
   }, [initialValue, form])
 
   const {
     formState: { errors },
   } = form
 
-  const plates = form.watch('plates') ?? []
+  const collectionPointIds = form.watch('collection_point_ids') ?? []
 
-  const addPlate = () => {
-    form.setValue('plates', [...plates, ''], { shouldValidate: true })
+  const addCollectionPoint = () => {
+    form.setValue('collection_point_ids', [...collectionPointIds, ''])
   }
 
-  const removePlate = (index: number) => {
+  const removeCollectionPoint = (index: number) => {
     form.setValue(
-      'plates',
-      plates.filter((_, i) => i !== index),
+      'collection_point_ids',
+      collectionPointIds.filter((_, i) => i !== index),
       { shouldValidate: true },
     )
   }
@@ -583,22 +584,99 @@ function BuscaPorRadarForm({
       >
         <div className={styles.serviceModalBody}>
           <div className="space-y-3">
-            <PeriodFieldsCalendarStyle
-              startValue={form.watch('period_start') ?? ''}
-              endValue={form.watch('period_end') ?? ''}
-              onChangeStart={(value) =>
-                form.setValue('period_start', value, { shouldValidate: true })
-              }
-              onChangeEnd={(value) =>
-                form.setValue('period_end', value, { shouldValidate: true })
-              }
-              disabled={readOnly}
-            />
-            {(errors.period_start?.message || errors.period_end?.message) && (
-              <p className="text-xs text-destructive">
-                {errors.period_start?.message || errors.period_end?.message}
-              </p>
-            )}
+            <div className="space-y-1.5">
+              <Label className={styles.fieldLabel}>Período da busca</Label>
+              <RadarSearchPeriodPickerIso
+                periodStart={form.watch('period_start')}
+                periodEnd={form.watch('period_end')}
+                onChange={(period) => {
+                  form.setValue('period_start', period.period_start, {
+                    shouldValidate: true,
+                  })
+                  form.setValue('period_end', period.period_end, {
+                    shouldValidate: true,
+                  })
+                }}
+                disabled={readOnly}
+                triggerClassName={styles.servicePeriodDateTimeInput}
+                popoverContentClassName="z-[120]"
+                timePickerContentClassName="z-[140]"
+              />
+              {(errors.period_start?.message || errors.period_end?.message) && (
+                <p className="text-xs text-destructive">
+                  {errors.period_start?.message || errors.period_end?.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className={styles.fieldLabel}>Placa do veículo</Label>
+              <Controller
+                control={form.control}
+                name="plate"
+                render={({ field }) => (
+                  <Input
+                    className={`h-11 ${styles.inputBg}`}
+                    value={field.value ?? ''}
+                    onChange={(e) =>
+                      field.onChange(maskPlateBR(e.target.value))
+                    }
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                )}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className={styles.fieldLabel}>Equipamentos</Label>
+              {collectionPointIds.map((_, index) => (
+                <div key={index} className="flex gap-2">
+                  <Controller
+                    control={form.control}
+                    name={`collection_point_ids.${index}`}
+                    render={({ field }) => (
+                      <RadarEquipmentCombobox
+                        ariaLabel={`Equipamento ${index + 1}`}
+                        popoverContentClassName="z-[120]"
+                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
+                        value={field.value ?? ''}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        triggerRef={field.ref}
+                      />
+                    )}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-11 w-11 shrink-0 p-0"
+                    onClick={() => removeCollectionPoint(index)}
+                    title="Remover equipamento"
+                    aria-label="Remover equipamento"
+                  >
+                    <Trash className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              {errors.collection_point_ids?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.collection_point_ids.message}
+                </p>
+              )}
+              <div className="flex flex-col items-end">
+                <button
+                  type="button"
+                  onClick={addCollectionPoint}
+                  className={styles.addPointFocalButton}
+                >
+                  <Plus className="h-5 w-5 shrink-0" aria-hidden />
+                  Adicionar equipamento
+                </button>
+              </div>
+            </div>
 
             <div className="space-y-1.5">
               <Label className={styles.fieldLabel}>Orientação</Label>
@@ -611,54 +689,6 @@ function BuscaPorRadarForm({
                   {errors.orientation.message}
                 </p>
               )}
-            </div>
-
-            <div className="space-y-2">
-              <Label className={styles.fieldLabel}>Placas do veículo</Label>
-              {plates.map((_, index) => (
-                <div key={index} className="flex gap-2">
-                  <Controller
-                    control={form.control}
-                    name={`plates.${index}`}
-                    render={({ field }) => (
-                      <Input
-                        className={`h-11 min-w-0 flex-1 ${styles.inputBg}`}
-                        value={field.value ?? ''}
-                        onChange={(e) =>
-                          field.onChange(maskPlateBR(e.target.value))
-                        }
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    )}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-11 w-11 shrink-0 p-0"
-                    onClick={() => removePlate(index)}
-                    title="Remover placa"
-                  >
-                    <Trash className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              {errors.plates?.message && (
-                <p className="text-xs text-destructive">
-                  {errors.plates.message}
-                </p>
-              )}
-              <div className="flex flex-col items-end">
-                <button
-                  type="button"
-                  onClick={addPlate}
-                  className={styles.addPointFocalButton}
-                >
-                  <Plus className="h-5 w-5 shrink-0" aria-hidden />
-                  Adicionar placa
-                </button>
-              </div>
             </div>
           </div>
         </div>

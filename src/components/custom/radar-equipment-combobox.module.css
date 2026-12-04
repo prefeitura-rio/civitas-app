@@ -1,0 +1,38 @@
+/* Mesma identidade visual dos seletores de demandas (associarChamadoPopover / operationSearchPopover). */
+.popover {
+  background: #101d28;
+  border: 1px solid #4a5d6d;
+  border-radius: 8px;
+  color: #f9fafa;
+}
+
+.command {
+  background: transparent;
+  color: #f9fafa;
+}
+
+.command [cmdk-input-wrapper] {
+  border-bottom-color: #4a5d6d;
+}
+
+.command input {
+  color: #f9fafa;
+}
+
+.command input::placeholder {
+  color: #97a2ab;
+}
+
+.command [cmdk-input-wrapper] svg {
+  color: #97a2ab;
+}
+
+.command [data-selected='true'] {
+  background: #18344d;
+  color: #f9fafa;
+}
+
+.command .text-muted-foreground,
+.popover .text-muted-foreground {
+  color: #97a2ab;
+}
