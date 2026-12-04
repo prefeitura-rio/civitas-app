@@ -199,7 +199,7 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
     })
   })
 
-  it('gera no modo resumido quando a opção Resumido é selecionada', async () => {
+  it('inicia em Completo com botões de detalhes e envia modo resumido quando Resumido é selecionado', async () => {
     ;(generateTrendsPDFReport as jest.Mock).mockResolvedValue({
       blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
       filename: '20261201.120000000.pdf',
@@ -306,7 +306,7 @@ describe('DownloadReportDialog - Relatório de Tendências', () => {
     ).toBeDisabled()
   })
 
-  it('bloqueia geração e exibe aviso quando o período é maior que 1 ano', () => {
+  it('bloqueia geração e exibe aviso quando o período é maior que 366 dias', () => {
     mockSearchParams.from = '2025-01-01T00:00:00Z'
     mockSearchParams.to = '2026-03-01T00:00:00Z'
 
