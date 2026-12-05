@@ -85,7 +85,14 @@ function formatAcceptedAt(
   }).format(parsed)
 }
 
-function termsUrlTransform(url: string): string {
+function termsUrlTransform(
+  url: string,
+  _key?: string,
+  node?: { tagName?: string },
+): string {
+  if (node?.tagName === 'img') {
+    return ''
+  }
   return sanitizeTermsHref(url) ?? ''
 }
 
@@ -182,6 +189,7 @@ const markdownComponents: Components = {
       {children}
     </td>
   ),
+  img: ({ alt }) => (alt ? <span>{alt}</span> : null),
   a: ({ href, children }) => {
     const safeHref = sanitizeTermsHref(href)
     if (!safeHref) {
@@ -244,7 +252,22 @@ export function TermsDocumentView({
   )
   const [mobileTocOpen, setMobileTocOpen] = useState(false)
   const [copiedHash, setCopiedHash] = useState(false)
+  const articleRef = useRef<HTMLElement>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const findHeadingElement = useCallback((id: string): HTMLElement | null => {
+    const articleEl = articleRef.current
+    if (!articleEl) {
+      return null
+    }
+    for (const el of articleEl.querySelectorAll<HTMLElement>('h2[id]')) {
+      if (el.id === id) {
+        return el
+      }
+    }
+    return null
+  }, [])
 
   useEffect(() => {
     setActiveId((prev) => {
@@ -260,36 +283,73 @@ export function TermsDocumentView({
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current)
       }
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current)
+      }
     }
   }, [])
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined' || toc.length === 0) {
+    const articleEl = articleRef.current
+    if (
+      typeof IntersectionObserver === 'undefined' ||
+      toc.length === 0 ||
+      !articleEl
+    ) {
       return
     }
 
+    const headingMap = new Map<string, HTMLElement>()
+    for (const el of articleEl.querySelectorAll<HTMLElement>('h2[id]')) {
+      headingMap.set(el.id, el)
+    }
+
     const elements = toc
-      .map((item) => document.getElementById(item.id))
+      .map((item) => headingMap.get(item.id) ?? null)
       .filter((el): el is HTMLElement => el !== null)
 
     if (elements.length === 0) {
       return
     }
 
+    const rootEl = scrollContainerRef?.current ?? null
+    const visibleIds = new Set<string>()
+
     const observer = new IntersectionObserver(
       (entries) => {
-        const intersectingIds = new Set(
-          entries
-            .filter((entry) => entry.isIntersecting)
-            .map((entry) => entry.target.id),
-        )
-        const firstVisible = toc.find((item) => intersectingIds.has(item.id))
+        for (const entry of entries) {
+          const entryId = entry.target.id
+          if (!entryId) {
+            continue
+          }
+          if (entry.isIntersecting) {
+            visibleIds.add(entryId)
+          } else {
+            visibleIds.delete(entryId)
+          }
+        }
+
+        const firstVisible = toc.find((item) => visibleIds.has(item.id))
         if (firstVisible) {
           setActiveId(firstVisible.id)
+          return
         }
+
+        const rootTop = rootEl ? rootEl.getBoundingClientRect().top : 0
+        let fallbackId: string | null = null
+        for (const item of toc) {
+          const el = headingMap.get(item.id)
+          if (!el) {
+            continue
+          }
+          if (el.getBoundingClientRect().top <= rootTop + 24) {
+            fallbackId = item.id
+          }
+        }
+        setActiveId(fallbackId ?? toc[0]?.id ?? null)
       },
       {
-        root: scrollContainerRef?.current ?? null,
+        root: rootEl,
         rootMargin: '-16px 0px -70% 0px',
         threshold: 0,
       },
@@ -307,15 +367,31 @@ export function TermsDocumentView({
   const handleNavigateToSection = useCallback(
     (id: string, closeMobile = false) => {
       setActiveId(id)
-      const target = document.getElementById(id)
-      if (target && typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current)
+        scrollTimerRef.current = null
       }
+
+      const scrollToTarget = () => {
+        const target = findHeadingElement(id)
+        if (target && typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+      }
+
       if (closeMobile) {
         setMobileTocOpen(false)
+        scrollTimerRef.current = setTimeout(() => {
+          scrollTimerRef.current = null
+          scrollToTarget()
+        }, 320)
+        return
       }
+
+      scrollToTarget()
     },
-    [],
+    [findHeadingElement],
   )
 
   const handleCopySha256 = useCallback(async () => {
@@ -383,7 +459,7 @@ export function TermsDocumentView({
                           }}
                           aria-current={isActive ? 'true' : undefined}
                           className={cn(
-                            'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors',
+                            'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             isActive
                               ? 'bg-accent font-medium text-foreground'
                               : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
@@ -467,7 +543,7 @@ export function TermsDocumentView({
       </aside>
 
       <Card className="min-w-0 flex-1 p-6 sm:p-8 print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none">
-        <article>
+        <article ref={articleRef}>
           <header>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary print:text-black">

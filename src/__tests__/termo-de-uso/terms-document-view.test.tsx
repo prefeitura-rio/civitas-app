@@ -147,9 +147,13 @@ describe('TermsDocumentView', () => {
     expect(screen.getByText('Adequação LGPD')).toBeInTheDocument()
   })
 
-  it('prevents XSS by rendering raw script and img tags as literal text without creating DOM elements', () => {
-    const xssPayload =
-      '<script>window.__xss=1</script><img src=x onerror="window.__xss=2">'
+  it('prevents XSS and tracking beacons by blocking raw HTML and markdown images from creating script or img elements', () => {
+    const xssPayload = [
+      '<script>window.__xss=1</script><img src=x onerror="window.__xss=2">',
+      '',
+      '![pixel](https://example.com/p.png)',
+      '![x](javascript:alert(1))',
+    ].join('\n')
 
     const { container } = render(
       <TermsDocumentView
@@ -168,6 +172,8 @@ describe('TermsDocumentView', () => {
     expect(container.textContent).toContain(
       '<img src=x onerror="window.__xss=2">',
     )
+    expect(screen.getByText('pixel').tagName).toBe('SPAN')
+    expect(screen.getByText('x').tagName).toBe('SPAN')
   })
 
   it('sanitizes unsafe link schemes and configures safe external and internal links', () => {
@@ -243,7 +249,8 @@ describe('TermsDocumentView', () => {
     expect(printFooter).toHaveTextContent('12:30')
   })
 
-  it('toggles mobile TOC collapsible and updates active section via IntersectionObserver', () => {
+  it('tracks multi-event IntersectionObserver transitions including scroll-up fallback and scopes mobile close-before-scroll', () => {
+    jest.useFakeTimers()
     let observerCallback: IntersectionObserverCallback | null = null
     const observe = jest.fn()
     const disconnect = jest.fn()
@@ -268,46 +275,119 @@ describe('TermsDocumentView', () => {
         'Texto 1.',
         '## 2. Regras',
         'Texto 2.',
+        '## 3. Fim',
+        'Texto 3.',
       ].join('\n\n')
 
-      render(
-        <TermsDocumentView
-          title="Termo Interativo"
-          version="1.0.0"
-          effectiveLabel="Vigente"
-          contentMarkdown={markdown}
-          contentSha256={FULL_SHA256}
-        />,
+      const { container } = render(
+        <div>
+          <div id="1-inicio" data-testid="external-collision" />
+          <TermsDocumentView
+            title="Termo Interativo"
+            version="1.0.0"
+            effectiveLabel="Vigente"
+            contentMarkdown={markdown}
+            contentSha256={FULL_SHA256}
+          />
+        </div>,
       )
 
-      expect(observe).toHaveBeenCalledTimes(2)
+      expect(observe).toHaveBeenCalledTimes(3)
 
-      const secondHeading = document.getElementById('2-regras')
+      const firstHeading = container.querySelector(
+        'article h2#\\31 -inicio',
+      ) as HTMLElement
+      const secondHeading = container.querySelector(
+        'article h2#\\32 -regras',
+      ) as HTMLElement
+      const thirdHeading = container.querySelector(
+        'article h2#\\33 -fim',
+      ) as HTMLElement
+      expect(firstHeading).not.toBeNull()
       expect(secondHeading).not.toBeNull()
+      expect(thirdHeading).not.toBeNull()
 
+      const desktopAside = screen.getByRole('complementary', {
+        name: /sumário do documento/i,
+      })
+
+      // 1) Initial intersection on H2_1
       React.act(() => {
         observerCallback?.(
           [
             {
               isIntersecting: true,
-              target: secondHeading!,
+              target: firstHeading,
             } as unknown as IntersectionObserverEntry,
           ],
           {} as IntersectionObserver,
         )
       })
+      expect(
+        within(desktopAside).getByRole('link', { name: '1. Início' }),
+      ).toHaveAttribute('aria-current', 'true')
 
-      const desktopAside = screen.getByRole('complementary', {
-        name: /sumário do documento/i,
+      // 2) H2_2 enters while H2_1 remains intersecting -> stays on H2_1
+      React.act(() => {
+        observerCallback?.(
+          [
+            {
+              isIntersecting: true,
+              target: secondHeading,
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        )
       })
-      const activeLink = within(desktopAside).getByRole('link', {
-        name: '2. Regras',
+      expect(
+        within(desktopAside).getByRole('link', { name: '1. Início' }),
+      ).toHaveAttribute('aria-current', 'true')
+
+      // 3) H2_1 exits top -> persistent visibleIds still contains H2_2 -> advances to H2_2
+      React.act(() => {
+        observerCallback?.(
+          [
+            {
+              isIntersecting: false,
+              target: firstHeading,
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        )
       })
-      expect(activeLink).toHaveAttribute('aria-current', 'true')
-      expect(activeLink).toHaveClass('bg-accent', 'text-foreground')
+      expect(
+        within(desktopAside).getByRole('link', { name: '2. Regras' }),
+      ).toHaveAttribute('aria-current', 'true')
+
+      // 4) Scroll up: H2_2 exits bottom so visibleIds becomes empty; H2_1 is above rootTop (top=-120), H2_2/H2_3 below
+      firstHeading.getBoundingClientRect = () => ({ top: -120 }) as DOMRect
+      secondHeading.getBoundingClientRect = () => ({ top: 320 }) as DOMRect
+      thirdHeading.getBoundingClientRect = () => ({ top: 720 }) as DOMRect
+
+      React.act(() => {
+        observerCallback?.(
+          [
+            {
+              isIntersecting: false,
+              target: secondHeading,
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        )
+      })
+      expect(
+        within(desktopAside).getByRole('link', { name: '1. Início' }),
+      ).toHaveAttribute('aria-current', 'true')
+
+      // 5) Mobile collapsible: focus ring, closes before scrolling, and scrolls scoped article h2 (not external div)
+      const externalEl = screen.getByTestId('external-collision')
+      const externalScrollSpy = jest.fn()
+      const articleHeadingScrollSpy = jest.fn()
+      externalEl.scrollIntoView = externalScrollSpy
+      firstHeading.scrollIntoView = articleHeadingScrollSpy
 
       const mobileTrigger = screen.getByRole('button', {
-        name: /Sumário do documento \(2 seções\)/i,
+        name: /Sumário do documento \(3 seções\)/i,
       })
       fireEvent.click(mobileTrigger)
 
@@ -317,10 +397,27 @@ describe('TermsDocumentView', () => {
       const mobileLink = within(mobileNav).getByRole('link', {
         name: '1. Início',
       })
+      expect(mobileLink).toHaveClass(
+        'focus-visible:outline-none',
+        'focus-visible:ring-2',
+        'focus-visible:ring-ring',
+      )
+
       fireEvent.click(mobileLink)
       expect(mobileTrigger).toHaveAttribute('aria-expanded', 'false')
+      expect(articleHeadingScrollSpy).not.toHaveBeenCalled()
+
+      React.act(() => {
+        jest.advanceTimersByTime(320)
+      })
+      expect(articleHeadingScrollSpy).toHaveBeenCalledWith({
+        behavior: 'smooth',
+        block: 'start',
+      })
+      expect(externalScrollSpy).not.toHaveBeenCalled()
     } finally {
       globalThis.IntersectionObserver = originalIntersectionObserver
+      jest.useRealTimers()
     }
   })
 })
