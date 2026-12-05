@@ -261,8 +261,16 @@ export function sanitizeTermsHref(href: string | undefined): string | null {
     return null
   }
 
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+      return null
+    }
+    try {
+      const resolved = new URL(trimmed, 'https://civitas.invalid')
+      return resolved.origin === 'https://civitas.invalid' ? trimmed : null
+    } catch {
+      return null
+    }
   }
 
   try {
