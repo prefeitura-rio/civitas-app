@@ -6,9 +6,13 @@ import {
   isValidSession,
   validateAndRefreshSession,
 } from '@/auth/session'
-import { fetchCurrentTerms, TermsStatusError } from '@/lib/terms-of-use'
+import {
+  type CurrentTerms,
+  fetchCurrentTerms,
+  TermsStatusError,
+} from '@/lib/terms-of-use'
 
-export async function requirePendingTerms() {
+export async function requireActiveTerms(): Promise<CurrentTerms> {
   const sessionValue = cookies().get(getSessionCookieName())?.value
   if (!isValidSession(sessionValue)) {
     redirect('/auth/sign-in')
@@ -19,7 +23,7 @@ export async function requirePendingTerms() {
     redirect('/auth/sign-in')
   }
 
-  let terms
+  let terms: CurrentTerms | null
   try {
     terms = await fetchCurrentTerms(
       result.session.accessToken,
@@ -32,7 +36,17 @@ export async function requirePendingTerms() {
     throw error
   }
 
-  if (!terms || terms.accepted) {
+  if (!terms) {
+    redirect('/')
+  }
+
+  return terms
+}
+
+export async function requirePendingTerms(): Promise<CurrentTerms> {
+  const terms = await requireActiveTerms()
+
+  if (terms.accepted) {
     redirect('/')
   }
 

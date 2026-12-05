@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
-import { requirePendingTerms } from './require-pending-terms'
+import { requireActiveTerms } from './require-pending-terms'
+import { TermsPageClient } from './terms-page-client'
 
 export const metadata: Metadata = {
   title: 'Termo de Uso | CIVITAS',
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 }
 
 export default async function TermsOfUsePage() {
-  await requirePendingTerms()
+  const terms = await requireActiveTerms()
 
-  return <main className="min-h-dvh bg-background" />
+  return <TermsPageClient terms={terms} />
 }
