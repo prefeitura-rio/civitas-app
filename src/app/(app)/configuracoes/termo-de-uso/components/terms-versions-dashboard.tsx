@@ -42,47 +42,14 @@ import {
   useTermsVersions,
 } from '@/hooks/useQueries/useTermsVersions'
 import type { TermsVersionSummary } from '@/http/terms-of-use/types'
-import { isApiError } from '@/lib/api'
 import { shortSha256 } from '@/lib/terms-of-use/canonical-markdown'
 
+import { extractTermsApiErrorMessage } from './terms-api-error'
 import { TermsStatusBadge } from './terms-status-badge'
 import {
   createTermsVersionsColumns,
   formatTermsDateTime,
 } from './terms-versions-columns'
-
-function extractTermsApiErrorMessage(error: unknown, fallback: string): string {
-  if (isApiError(error)) {
-    const data = error.response?.data as
-      | { detail?: unknown; message?: unknown }
-      | undefined
-    const detail = data?.detail
-    if (typeof detail === 'string' && detail.trim()) {
-      return detail.trim()
-    }
-    if (
-      detail &&
-      typeof detail === 'object' &&
-      ('mensagem' in detail || 'message' in detail || 'detail' in detail)
-    ) {
-      const msg =
-        (detail as { mensagem?: unknown; message?: unknown; detail?: unknown })
-          .mensagem ??
-        (detail as { message?: unknown }).message ??
-        (detail as { detail?: unknown }).detail
-      if (typeof msg === 'string' && msg.trim()) {
-        return msg.trim()
-      }
-    }
-    if (typeof data?.message === 'string' && data.message.trim()) {
-      return data.message.trim()
-    }
-  }
-  if (error instanceof Error && error.message.trim()) {
-    return error.message.trim()
-  }
-  return fallback
-}
 
 export function TermsVersionsDashboard() {
   const router = useRouter()
@@ -361,6 +328,7 @@ export function TermsVersionsDashboard() {
               columns={columns}
               data={versions}
               isLoading={false}
+              pagination={versions.length > 10}
               getRowId={(row) => row.id}
               tableClassName="min-w-[60rem]"
               emptyMessage="Nenhuma versão de Termo de Uso cadastrada até o momento."

@@ -356,6 +356,7 @@ describe('useTermsVersions TanStack Query hooks', () => {
 
     const { client, Wrapper } = createQueryWrapper()
     const invalidateSpy = jest.spyOn(client, 'invalidateQueries')
+    const setQueryDataSpy = jest.spyOn(client, 'setQueryData')
 
     const createHook = renderHook(() => useCreateTermsDraft(), {
       wrapper: Wrapper,
@@ -368,9 +369,33 @@ describe('useTermsVersions TanStack Query hooks', () => {
         content_markdown: '## 1. Objeto',
       })
     })
+    expect(setQueryDataSpy).toHaveBeenCalledWith(
+      [...TERMS_VERSIONS_QUERY_KEY, sampleDetail.id],
+      sampleDetail,
+    )
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: TERMS_VERSIONS_QUERY_KEY,
+      exact: true,
     })
+    expect(
+      client.getQueryData([...TERMS_VERSIONS_QUERY_KEY, sampleDetail.id]),
+    ).toEqual(sampleDetail)
+    expect(
+      client.getQueryState([...TERMS_VERSIONS_QUERY_KEY, sampleDetail.id])
+        ?.isInvalidated,
+    ).toBe(false)
+
+    mockedApi.get.mockClear()
+    client.setQueryDefaults([...TERMS_VERSIONS_QUERY_KEY, sampleDetail.id], {
+      staleTime: 60_000,
+    })
+    const cachedDetailHook = renderHook(
+      () => useTermsVersion(sampleDetail.id),
+      { wrapper: Wrapper },
+    )
+    expect(cachedDetailHook.result.current.data).toEqual(sampleDetail)
+    expect(cachedDetailHook.result.current.isLoading).toBe(false)
+    expect(mockedApi.get).not.toHaveBeenCalled()
 
     invalidateSpy.mockClear()
 

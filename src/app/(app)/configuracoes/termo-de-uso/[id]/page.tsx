@@ -84,7 +84,7 @@ export default function TermoDeUsoDetailPage({
   }
 
   if (version.status === 'draft') {
-    return <TermsDraftEditorPage initialDraft={version} />
+    return <TermsDraftEditorPage key={version.id} initialDraft={version} />
   }
 
   return <TermsVersionReadonlyView version={version} />

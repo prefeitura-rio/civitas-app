@@ -35,9 +35,14 @@ export function useCreateTermsDraft() {
 
   return useMutation({
     mutationFn: (payload: TermsVersionPayload) => createTermsDraft(payload),
-    onSuccess: () => {
+    onSuccess: (created) => {
+      queryClient.setQueryData(
+        [...TERMS_VERSIONS_QUERY_KEY, created.id],
+        created,
+      )
       return queryClient.invalidateQueries({
         queryKey: TERMS_VERSIONS_QUERY_KEY,
+        exact: true,
       })
     },
   })

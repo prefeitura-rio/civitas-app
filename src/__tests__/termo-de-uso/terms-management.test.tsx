@@ -12,6 +12,7 @@ import React from 'react'
 import { toast } from 'sonner'
 
 import TermoDeUsoDetailPage from '@/app/(app)/configuracoes/termo-de-uso/[id]/page'
+import { extractTermsApiErrorMessage } from '@/app/(app)/configuracoes/termo-de-uso/components/terms-api-error'
 import { TermsDraftEditorPage } from '@/app/(app)/configuracoes/termo-de-uso/components/terms-draft-editor-page'
 import { TermsVersionReadonlyView } from '@/app/(app)/configuracoes/termo-de-uso/components/terms-version-readonly-view'
 import { TermsVersionsDashboard } from '@/app/(app)/configuracoes/termo-de-uso/components/terms-versions-dashboard'
@@ -368,6 +369,80 @@ describe('TermsVersionsDashboard', () => {
     expect(mockReplace).toHaveBeenCalledWith('/termo-de-uso')
     expect(mockRefresh).toHaveBeenCalled()
   })
+
+  it('enables pagination controls when there are more than 10 versions and navigates to page 2', async () => {
+    const versions = Array.from({ length: 11 }, (_, idx) =>
+      makeSummary({
+        id: `ver-${idx + 1}`,
+        version: `${idx + 1}.0.0`,
+        status: idx === 0 ? 'published' : 'inactive',
+        content_sha256: SAMPLE_HASH_INACTIVE,
+      }),
+    )
+    mockListTermsVersions.mockResolvedValue(versions)
+
+    renderWithQueryClient(<TermsVersionsDashboard />)
+
+    expect(await screen.findByText('v2.0.0')).toBeInTheDocument()
+    expect(screen.queryByText('v11.0.0')).not.toBeInTheDocument()
+    expect(screen.getByText('Total de 11 item(s)')).toBeInTheDocument()
+    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /próxima página/i }))
+
+    expect(await screen.findByText('v11.0.0')).toBeInTheDocument()
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument()
+  })
+
+  it('uses Portuguese fallback on 500/network errors and parses FastAPI 422 array errors in dashboard actions', async () => {
+    const draft = makeSummary({
+      id: 'ver-draft-err',
+      version: '4.0.0',
+      status: 'draft',
+    })
+    mockListTermsVersions.mockResolvedValue([draft])
+    mockDeleteTermsDraft
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with status code 500'), {
+          isAxiosError: true,
+          response: { status: 500, data: { detail: 'Internal Server Error' } },
+        }),
+      )
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 422,
+          data: {
+            detail: [{ msg: 'Rascunho bloqueado para exclusão' }],
+          },
+        },
+      })
+
+    renderWithQueryClient(<TermsVersionsDashboard />)
+
+    await screen.findByText('v4.0.0')
+    const draftRow = screen
+      .getAllByRole('row')
+      .find((r) => r.textContent?.includes('v4.0.0'))!
+
+    fireEvent.click(within(draftRow).getByRole('button', { name: /excluir/i }))
+    let dialog = await screen.findByRole('alertdialog')
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: /excluir/i }))
+    })
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'Não foi possível excluir este rascunho.',
+    )
+
+    fireEvent.click(within(draftRow).getByRole('button', { name: /excluir/i }))
+    dialog = await screen.findByRole('alertdialog')
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: /excluir/i }))
+    })
+
+    expect(toast.error).toHaveBeenCalledWith('Rascunho bloqueado para exclusão')
+  })
 })
 
 describe('TermsDraftEditorPage', () => {
@@ -650,5 +725,139 @@ describe('Terms management App Router pages', () => {
         name: /duplicar para novo rascunho/i,
       }),
     ).toBeInTheDocument()
+  })
+
+  it('remounts TermsDraftEditorPage with fresh state when navigating between drafts with warm cache', async () => {
+    const draftA = makeDetail({
+      id: 'draft-a',
+      version: '1.1.0',
+      title: 'Rascunho A',
+      effective_label: 'Vigência A',
+      status: 'draft',
+    })
+    const draftB = makeDetail({
+      id: 'draft-b',
+      version: '2.2.0',
+      title: 'Rascunho B',
+      effective_label: 'Vigência B',
+      status: 'draft',
+    })
+
+    mockGetTermsVersion
+      .mockResolvedValueOnce(draftA)
+      .mockResolvedValueOnce(draftB)
+
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    })
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <TermoDeUsoDetailPage params={{ id: 'draft-a' }} />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByDisplayValue('Rascunho A')).toBeInTheDocument()
+    expect(screen.getByLabelText(/versão/i)).toHaveValue('1.1.0')
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TermoDeUsoDetailPage params={{ id: 'draft-b' }} />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByDisplayValue('Rascunho B')).toBeInTheDocument()
+    expect(screen.getByLabelText(/versão/i)).toHaveValue('2.2.0')
+  })
+
+  it('remounts TermsDraftEditorPage when ?from= changes on NovoTermoDeUsoPage', async () => {
+    const sourceA = makeDetail({
+      id: 'src-a',
+      version: '1.0.0',
+      title: 'Origem A',
+      effective_label: 'Vigência A',
+      status: 'published',
+    })
+    const sourceB = makeDetail({
+      id: 'src-b',
+      version: '2.0.0',
+      title: 'Origem B',
+      effective_label: 'Vigência B',
+      status: 'published',
+    })
+
+    mockGetTermsVersion
+      .mockResolvedValueOnce(sourceA)
+      .mockResolvedValueOnce(sourceB)
+
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    })
+
+    mockSearchParams = new URLSearchParams('from=src-a')
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <NovoTermoDeUsoPage />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByDisplayValue('Origem A')).toBeInTheDocument()
+
+    mockSearchParams = new URLSearchParams('from=src-b')
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <NovoTermoDeUsoPage />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByDisplayValue('Origem B')).toBeInTheDocument()
+    expect(screen.getByLabelText(/versão/i)).toHaveValue('')
+  })
+})
+
+describe('extractTermsApiErrorMessage', () => {
+  it('returns Portuguese fallback for Axios 5xx and network errors even when error.message is in English', () => {
+    const fallback = 'Não foi possível salvar o rascunho.'
+    const serverError = Object.assign(
+      new Error('Request failed with status code 500'),
+      {
+        isAxiosError: true,
+        response: { status: 500, data: { detail: 'Internal error' } },
+      },
+    )
+    const networkError = Object.assign(new Error('Network Error'), {
+      isAxiosError: true,
+    })
+
+    expect(extractTermsApiErrorMessage(serverError, fallback)).toBe(fallback)
+    expect(extractTermsApiErrorMessage(networkError, fallback)).toBe(fallback)
+  })
+
+  it('extracts FastAPI 422 array detail messages cleanly', () => {
+    const validationError = Object.assign(
+      new Error('Request failed with status code 422'),
+      {
+        isAxiosError: true,
+        response: {
+          status: 422,
+          data: {
+            detail: [
+              { loc: ['body', 'version'], msg: 'Versão inválida' },
+              { loc: ['body', 'title'], msg: 'Título obrigatório' },
+            ],
+          },
+        },
+      },
+    )
+
+    expect(extractTermsApiErrorMessage(validationError, 'Fallback')).toBe(
+      'Versão inválida; Título obrigatório',
+    )
   })
 })

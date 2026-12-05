@@ -42,12 +42,12 @@ import type {
   TermsVersionDetail,
   TermsVersionPayload,
 } from '@/http/terms-of-use/types'
-import { isApiError } from '@/lib/api'
 import {
   computeSha256Hex,
   normalizeCanonicalMarkdown,
 } from '@/lib/terms-of-use/canonical-markdown'
 
+import { extractTermsApiErrorMessage } from './terms-api-error'
 import { TermsMarkdownEditor } from './terms-markdown-editor'
 import { TermsStatusBadge } from './terms-status-badge'
 
@@ -122,52 +122,6 @@ function toPayload(values: TermsDraftFormValues): TermsVersionPayload {
     change_summary: values.change_summary?.trim() || null,
     content_markdown: normalizeCanonicalMarkdown(values.content_markdown),
   }
-}
-
-function extractTermsApiErrorMessage(error: unknown, fallback: string): string {
-  if (isApiError(error)) {
-    const data = error.response?.data as
-      | { detail?: unknown; message?: unknown }
-      | undefined
-    const detail = data?.detail
-    if (typeof detail === 'string' && detail.trim()) {
-      return detail.trim()
-    }
-    if (Array.isArray(detail) && detail.length > 0) {
-      const joined = detail
-        .map((item) =>
-          item && typeof item === 'object' && 'msg' in item
-            ? String((item as { msg: unknown }).msg)
-            : null,
-        )
-        .filter(Boolean)
-        .join('; ')
-      if (joined) {
-        return joined
-      }
-    }
-    if (
-      detail &&
-      typeof detail === 'object' &&
-      ('mensagem' in detail || 'message' in detail || 'detail' in detail)
-    ) {
-      const msg =
-        (detail as { mensagem?: unknown; message?: unknown; detail?: unknown })
-          .mensagem ??
-        (detail as { message?: unknown }).message ??
-        (detail as { detail?: unknown }).detail
-      if (typeof msg === 'string' && msg.trim()) {
-        return msg.trim()
-      }
-    }
-    if (typeof data?.message === 'string' && data.message.trim()) {
-      return data.message.trim()
-    }
-  }
-  if (error instanceof Error && error.message.trim()) {
-    return error.message.trim()
-  }
-  return fallback
 }
 
 export function TermsDraftEditorPage({

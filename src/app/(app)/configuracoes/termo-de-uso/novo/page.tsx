@@ -14,7 +14,7 @@ import { TermsDraftEditorPage } from '../components/terms-draft-editor-page'
 
 function NewTermsVersionContent() {
   const searchParams = useSearchParams()
-  const fromId = searchParams.get('from') ?? undefined
+  const fromId = searchParams.get('from')?.trim() || undefined
 
   const {
     data: sourceVersion,
@@ -67,7 +67,12 @@ function NewTermsVersionContent() {
     )
   }
 
-  return <TermsDraftEditorPage prefillFrom={sourceVersion ?? null} />
+  return (
+    <TermsDraftEditorPage
+      key={fromId ?? 'new'}
+      prefillFrom={sourceVersion ?? null}
+    />
+  )
 }
 
 export default function NovoTermoDeUsoPage() {
