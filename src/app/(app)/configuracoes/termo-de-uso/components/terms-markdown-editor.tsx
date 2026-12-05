@@ -27,8 +27,12 @@ import {
   Undo2,
   Unlink,
 } from 'lucide-react'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Markdown, type MarkdownStorage } from 'tiptap-markdown'
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  Markdown,
+  type MarkdownNodeSpec,
+  type MarkdownStorage,
+} from 'tiptap-markdown'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,6 +53,216 @@ export interface TermsMarkdownEditorProps {
   value: string
   onChange: (canonicalMarkdown: string) => void
   disabled?: boolean
+}
+
+type SerializerState = Parameters<MarkdownNodeSpec['serialize']>[0]
+type ProseMirrorNode = Parameters<MarkdownNodeSpec['serialize']>[1]
+
+type HardBreakSerializer = (
+  state: SerializerState,
+  node: ProseMirrorNode,
+  parent: ProseMirrorNode,
+  index: number,
+) => void
+
+interface MutableTableSerializerState {
+  out: string
+  inTable?: boolean
+  nodes: Record<string, HardBreakSerializer | undefined>
+  write: (text?: string) => void
+  renderInline: (parent: ProseMirrorNode) => void
+  ensureNewLine: () => void
+  closeBlock: (node: ProseMirrorNode) => void
+}
+
+function escapeUnescapedPipes(text: string): string {
+  let result = ''
+  let escaped = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (escaped) {
+      result += ch
+      escaped = false
+      continue
+    }
+    if (ch === '\\') {
+      result += ch
+      escaped = true
+      continue
+    }
+    if (ch === '|') {
+      result += '\\|'
+      continue
+    }
+    result += ch
+  }
+  return result
+}
+
+const ResilientTable = Table.extend({
+  addStorage() {
+    return {
+      markdown: {
+        serialize(rawState: SerializerState, node: ProseMirrorNode) {
+          if (node.childCount === 0) {
+            return
+          }
+
+          const state = rawState as unknown as MutableTableSerializerState
+          const originalHardBreak = state.nodes.hardBreak
+
+          state.inTable = true
+          state.nodes.hardBreak = (
+            _s: SerializerState,
+            hbNode: ProseMirrorNode,
+            parent: ProseMirrorNode,
+            index: number,
+          ) => {
+            for (let i = index + 1; i < parent.childCount; i++) {
+              if (parent.child(i).type !== hbNode.type) {
+                state.write(' ')
+                return
+              }
+            }
+          }
+
+          try {
+            node.forEach((row, _offset, rowIndex) => {
+              state.write('| ')
+              row.forEach((cell, _cellOffset, colIndex) => {
+                if (colIndex > 0) {
+                  state.write(' | ')
+                }
+
+                const cellParts: string[] = []
+                cell.forEach((child) => {
+                  const startLength = state.out.length
+                  if (child.isTextblock) {
+                    state.renderInline(child)
+                  } else if (child.textContent.trim()) {
+                    state.write(child.textContent)
+                  }
+                  const rendered = state.out.slice(startLength)
+                  state.out = state.out.slice(0, startLength)
+
+                  const normalizedPart = rendered
+                    .replace(/\\\r?\n/g, ' ')
+                    .replace(/\r?\n/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+
+                  if (normalizedPart) {
+                    cellParts.push(normalizedPart)
+                  }
+                })
+
+                state.write(escapeUnescapedPipes(cellParts.join(' ')))
+              })
+
+              state.write(' |')
+              state.ensureNewLine()
+
+              if (rowIndex === 0) {
+                const delimiterRow = Array.from({ length: row.childCount })
+                  .map(() => '---')
+                  .join(' | ')
+                state.write(`| ${delimiterRow} |`)
+                state.ensureNewLine()
+              }
+            })
+
+            state.closeBlock(node)
+          } finally {
+            state.nodes.hardBreak = originalHardBreak
+            state.inTable = false
+          }
+        },
+        parse: {},
+      },
+    }
+  },
+})
+
+const RestrictedTableCell = TableCell.extend({
+  content: 'paragraph+',
+})
+
+const RestrictedTableHeader = TableHeader.extend({
+  content: 'paragraph+',
+})
+
+const EDITOR_EXTENSIONS = [
+  StarterKit.configure({
+    heading: { levels: [2, 3] },
+    codeBlock: false,
+    code: false,
+    blockquote: false,
+    strike: false,
+    link: false,
+    underline: false,
+  }),
+  Link.configure({
+    openOnClick: false,
+    autolink: true,
+    protocols: ['http', 'https', 'mailto'],
+    isAllowedUri: (url) => sanitizeTermsHref(url) !== null,
+    shouldAutoLink: (url) => sanitizeTermsHref(url) !== null,
+    HTMLAttributes: {
+      class:
+        'font-medium text-primary underline underline-offset-4 hover:text-primary/80',
+    },
+  }),
+  ResilientTable.configure({ resizable: false }),
+  TableRow,
+  RestrictedTableHeader,
+  RestrictedTableCell,
+  Markdown.configure({
+    html: false,
+    tightLists: true,
+    transformPastedText: true,
+    transformCopiedText: false,
+  }),
+]
+
+const EDITOR_PROPS = {
+  attributes: {
+    'aria-label': 'Conteúdo do Termo de Uso',
+    class: cn(
+      'min-h-[380px] text-sm leading-relaxed text-foreground/90 outline-none',
+      '[&_h2]:mt-8 [&_h2]:border-b [&_h2]:border-border [&_h2]:pb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-foreground [&_h2:first-child]:mt-0',
+      '[&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:tracking-tight [&_h3]:text-foreground',
+      '[&_p]:mt-0 [&_p]:mb-4 [&_p]:leading-relaxed [&_p]:text-foreground/90 [&_p:last-child]:mb-0',
+      '[&_strong]:font-semibold [&_strong]:text-foreground',
+      '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-6 [&_ul]:text-foreground/90',
+      '[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-6 [&_ol]:text-foreground/90',
+      '[&_li]:leading-relaxed [&_li>p]:mb-0',
+      '[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:border [&_table]:border-border [&_table]:text-left [&_table]:text-sm',
+      '[&_th]:border [&_th]:border-border [&_th]:bg-secondary/60 [&_th]:px-3 [&_th]:py-2 [&_th]:font-semibold [&_th]:text-foreground',
+      '[&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_td]:text-foreground/90',
+      '[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4',
+    ),
+  },
+}
+
+const docTocCountCache = new WeakMap<object, number>()
+
+function countDocH2Sections(doc: ProseMirrorNode): number {
+  const cached = docTocCountCache.get(doc)
+  if (cached !== undefined) {
+    return cached
+  }
+
+  let count = 0
+  doc.forEach((node) => {
+    if (node.type.name === 'heading' && node.attrs.level === 2) {
+      if (node.textContent.replace(/\*\*|\*|`/g, '').trim().length > 0) {
+        count += 1
+      }
+    }
+  })
+
+  docTocCountCache.set(doc, count)
+  return count
 }
 
 function getEditorMarkdown(editor: Editor): string {
@@ -104,6 +318,7 @@ export function TermsMarkdownEditor({
   onChangeRef.current = onChange
 
   const prevValueRef = useRef(value)
+  const lastEmittedMarkdownRef = useRef<string | null>(null)
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const [linkError, setLinkError] = useState<string | null>(null)
@@ -112,66 +327,21 @@ export function TermsMarkdownEditor({
     immediatelyRender: false,
     editable: !disabled,
     content: normalizeCanonicalMarkdown(value),
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        codeBlock: false,
-        code: false,
-        blockquote: false,
-        strike: false,
-        link: false,
-        underline: false,
-      }),
-      Link.configure({
-        openOnClick: false,
-        autolink: true,
-        protocols: ['http', 'https', 'mailto'],
-        isAllowedUri: (url) => sanitizeTermsHref(url) !== null,
-        shouldAutoLink: (url) => sanitizeTermsHref(url) !== null,
-        HTMLAttributes: {
-          class:
-            'font-medium text-primary underline underline-offset-4 hover:text-primary/80',
-        },
-      }),
-      Table.configure({ resizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell,
-      Markdown.configure({
-        html: false,
-        tightLists: true,
-        transformPastedText: true,
-        transformCopiedText: false,
-      }),
-    ],
-    editorProps: {
-      attributes: {
-        'aria-label': 'Conteúdo do Termo de Uso',
-        class: cn(
-          'min-h-[380px] text-sm leading-relaxed text-foreground/90 outline-none',
-          '[&_h2]:mt-8 [&_h2]:border-b [&_h2]:border-border [&_h2]:pb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-foreground [&_h2:first-child]:mt-0',
-          '[&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:tracking-tight [&_h3]:text-foreground',
-          '[&_p]:mt-0 [&_p]:mb-4 [&_p]:leading-relaxed [&_p]:text-foreground/90 [&_p:last-child]:mb-0',
-          '[&_strong]:font-semibold [&_strong]:text-foreground',
-          '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-6 [&_ul]:text-foreground/90',
-          '[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-6 [&_ol]:text-foreground/90',
-          '[&_li]:leading-relaxed [&_li>p]:mb-0',
-          '[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:border [&_table]:border-border [&_table]:text-left [&_table]:text-sm',
-          '[&_th]:border [&_th]:border-border [&_th]:bg-secondary/60 [&_th]:px-3 [&_th]:py-2 [&_th]:font-semibold [&_th]:text-foreground',
-          '[&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_td]:text-foreground/90',
-          '[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4',
-        ),
-      },
-    },
+    extensions: EDITOR_EXTENSIONS,
+    editorProps: EDITOR_PROPS,
     onUpdate: ({ editor: activeEditor }) => {
       const canonical = normalizeCanonicalMarkdown(
         getEditorMarkdown(activeEditor),
       )
+      lastEmittedMarkdownRef.current = canonical
       onChangeRef.current(canonical)
     },
   })
 
   useEffect(() => {
+    if (disabled) {
+      setLinkPopoverOpen(false)
+    }
     if (!editor) {
       return
     }
@@ -187,10 +357,14 @@ export function TermsMarkdownEditor({
     }
     prevValueRef.current = value
     const normalizedValue = normalizeCanonicalMarkdown(value)
+    if (lastEmittedMarkdownRef.current === normalizedValue) {
+      return
+    }
     const currentMarkdown = normalizeCanonicalMarkdown(
       getEditorMarkdown(editor),
     )
     if (normalizedValue !== currentMarkdown) {
+      lastEmittedMarkdownRef.current = normalizedValue
       editor.commands.setContent(normalizedValue, { emitUpdate: false })
     }
   }, [editor, value])
@@ -212,25 +386,25 @@ export function TermsMarkdownEditor({
         isLink: ctx.editor.isActive('link'),
         canUndo: ctx.editor.can().undo(),
         canRedo: ctx.editor.can().redo(),
-        markdown: normalizeCanonicalMarkdown(getEditorMarkdown(ctx.editor)),
+        tocCount: countDocH2Sections(ctx.editor.state.doc),
       }
     },
   })
 
-  const effectiveMarkdown =
-    editorState?.markdown ?? normalizeCanonicalMarkdown(value)
-
-  const tocCount = useMemo(
-    () => extractTermsToc(effectiveMarkdown).length,
-    [effectiveMarkdown],
-  )
+  const tocCount =
+    editorState?.tocCount ??
+    extractTermsToc(normalizeCanonicalMarkdown(value)).length
   const tocCountLabel =
     tocCount === 1 ? '1 seção no Sumário' : `${tocCount} seções no Sumário`
 
   const handleLinkPopoverOpenChange = (nextOpen: boolean) => {
+    if (disabled || !editor) {
+      setLinkPopoverOpen(false)
+      return
+    }
     setLinkPopoverOpen(nextOpen)
     if (nextOpen) {
-      const existingHref = editor?.getAttributes('link').href
+      const existingHref = editor.getAttributes('link').href
       setLinkUrl(typeof existingHref === 'string' ? existingHref : '')
       setLinkError(null)
     }
@@ -240,7 +414,7 @@ export function TermsMarkdownEditor({
     event.preventDefault()
     event.stopPropagation()
 
-    if (!editor) {
+    if (!editor || disabled) {
       return
     }
 
@@ -279,7 +453,7 @@ export function TermsMarkdownEditor({
   }
 
   const handleRemoveLink = () => {
-    if (!editor) {
+    if (!editor || disabled) {
       return
     }
     editor.chain().focus().extendMarkRange('link').unsetLink().run()
@@ -361,14 +535,17 @@ export function TermsMarkdownEditor({
         <ToolbarButton
           label="Tabela"
           active={Boolean(editorState?.isTable)}
-          disabled={disabled || !editor}
-          onClick={() =>
+          disabled={disabled || !editor || Boolean(editorState?.isTable)}
+          onClick={() => {
+            if (!editor || editor.isActive('table')) {
+              return
+            }
             editor
-              ?.chain()
+              .chain()
               .focus()
               .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
               .run()
-          }
+          }}
         >
           <TableIcon className="h-4 w-4" aria-hidden="true" />
         </ToolbarButton>
@@ -447,6 +624,7 @@ export function TermsMarkdownEditor({
                   id="terms-editor-link-url"
                   aria-label="URL do link"
                   type="text"
+                  disabled={disabled}
                   value={linkUrl}
                   onChange={(event) => {
                     setLinkUrl(event.target.value)
@@ -474,6 +652,7 @@ export function TermsMarkdownEditor({
                     type="button"
                     variant="ghost"
                     size="sm"
+                    disabled={disabled}
                     onClick={handleRemoveLink}
                     className="gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
@@ -492,7 +671,7 @@ export function TermsMarkdownEditor({
                   >
                     Cancelar
                   </Button>
-                  <Button type="submit" size="sm">
+                  <Button type="submit" size="sm" disabled={disabled}>
                     Aplicar link
                   </Button>
                 </div>

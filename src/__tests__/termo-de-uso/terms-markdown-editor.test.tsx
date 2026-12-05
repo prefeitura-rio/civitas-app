@@ -202,6 +202,8 @@ describe('TermsMarkdownEditor', () => {
       screen.getByRole('button', { name: 'Remover tabela' }),
     ).toBeInTheDocument()
 
+    expect(screen.getByRole('button', { name: 'Tabela' })).toBeDisabled()
+
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '+ Linha' }))
     })
@@ -218,6 +220,112 @@ describe('TermsMarkdownEditor', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remover tabela' }))
     })
     expect(container.querySelector('.ProseMirror table')).toBeNull()
+  })
+
+  it('serializes Enter, Shift+Enter, pipes, inline marks, and pasted HTML tables with td headers into clean GFM without [table] or [hardBreak]undefined', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor value={'Parágrafo base'} onChange={onChange} />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror')).toBeInTheDocument()
+    })
+
+    const editorRoot = container.querySelector('.ProseMirror') as HTMLElement
+
+    // 1) Paste HTML table where row 0 uses <td> (Word-like) and a cell has multiple <p>, <br>, pipe, bold & link
+    const htmlTable = [
+      '<table>',
+      '<tr><td>Coluna 1</td><td>Coluna 2</td></tr>',
+      '<tr>',
+      '<td><p>Linha A</p><p>Linha B<br>Linha C</p></td>',
+      '<td><strong>Negrito</strong> | <a href="https://prefeitura.rio">Portal</a></td>',
+      '</tr>',
+      '</table>',
+    ].join('')
+
+    await act(async () => {
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) => (type === 'text/html' ? htmlTable : ''),
+          types: ['text/html'],
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror table')).toBeInTheDocument()
+    })
+
+    const emittedAfterPaste =
+      onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(emittedAfterPaste).not.toContain('[table]')
+    expect(emittedAfterPaste).not.toContain('[hardBreak]')
+    expect(emittedAfterPaste).not.toContain('undefined')
+    expect(emittedAfterPaste).toContain('| Coluna 1 | Coluna 2 |')
+    expect(emittedAfterPaste).toContain('| --- | --- |')
+    expect(emittedAfterPaste).toContain('Linha A Linha B Linha C')
+    expect(emittedAfterPaste).toContain(
+      '**Negrito** \\| [Portal](https://prefeitura.rio)',
+    )
+
+    // 2) Insert a fresh table and trigger Enter + Shift+Enter inside a cell
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tabela' }))
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Remover tabela' }),
+      ).toBeInTheDocument()
+    })
+
+    // Button "Tabela" must be disabled while cursor is inside a table
+    expect(screen.getByRole('button', { name: 'Tabela' })).toBeDisabled()
+
+    editorRoot.focus()
+
+    // Trigger Enter (splits cell into multiple <p>) and Shift+Enter (inserts hardBreak)
+    await act(async () => {
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) => (type === 'text/plain' ? 'Parte 1' : ''),
+          types: ['text/plain'],
+        },
+      })
+      fireEvent.keyDown(editorRoot, { key: 'Enter', code: 'Enter' })
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) => (type === 'text/plain' ? 'Parte 2' : ''),
+          types: ['text/plain'],
+        },
+      })
+      fireEvent.keyDown(editorRoot, {
+        key: 'Enter',
+        code: 'Enter',
+        shiftKey: true,
+      })
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) => (type === 'text/plain' ? 'Parte 3' : ''),
+          types: ['text/plain'],
+        },
+      })
+    })
+
+    await waitFor(() => {
+      const latest = onChange.mock.calls[onChange.mock.calls.length - 1][0]
+      expect(latest).toContain('Parte 1')
+      expect(latest).toContain('Parte 2')
+      expect(latest).toContain('Parte 3')
+    })
+
+    for (const [emitted] of onChange.mock.calls) {
+      expect(emitted).not.toContain('[table]')
+      expect(emitted).not.toContain('[hardBreak]')
+      expect(emitted).not.toContain('undefined')
+    }
   })
 
   it('rejects unsafe URLs like javascript:, data:, and /\\ when inserting links and accepts safe URLs', async () => {
@@ -378,6 +486,124 @@ describe('TermsMarkdownEditor', () => {
       'Conteúdo clonado.',
     )
     expect(screen.getByText('1 seção no Sumário')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('applies link to selected text and strips unsafe links from pasted HTML or Markdown', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor
+        value={'Consulte o Portal da Transparência agora.'}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror p')).toBeInTheDocument()
+    })
+
+    const editorRoot = container.querySelector('.ProseMirror') as HTMLElement
+    const paragraph = container.querySelector('.ProseMirror p') as HTMLElement
+    const textNode = paragraph.firstChild as Text
+    expect(textNode?.textContent).toContain('Portal da Transparência')
+
+    // Focus ProseMirror, select "Portal da Transparência" in DOM, and sync selection
+    editorRoot.focus()
+    const startOffset = textNode.textContent!.indexOf('Portal da Transparência')
+    const endOffset = startOffset + 'Portal da Transparência'.length
+    const range = document.createRange()
+    range.setStart(textNode, startOffset)
+    range.setEnd(textNode, endOffset)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+
+    await act(async () => {
+      document.dispatchEvent(new Event('selectionchange'))
+      fireEvent.mouseUp(paragraph)
+    })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Link' }))
+    })
+
+    const urlInput = await screen.findByLabelText(/url do link/i)
+    fireEvent.change(urlInput, {
+      target: { value: 'https://transparencia.prefeitura.rio' },
+    })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /aplicar link/i }))
+    })
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled()
+    })
+
+    const emittedWithSelection =
+      onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(emittedWithSelection).toContain(
+      '[Portal da Transparência](https://transparencia.prefeitura.rio)',
+    )
+
+    // Paste HTML with unsafe links -> must strip unsafe href marks
+    await act(async () => {
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) =>
+            type === 'text/html'
+              ? '<p><a href="javascript:alert(1)">Ataque</a> e <a href="data:text/html,1">Dados</a></p>'
+              : '',
+          types: ['text/html'],
+        },
+      })
+    })
+
+    expect(
+      container.querySelector('.ProseMirror a[href^="javascript:"]'),
+    ).toBeNull()
+    expect(container.querySelector('.ProseMirror a[href^="data:"]')).toBeNull()
+  })
+
+  it('closes an open Link popover and blocks mutations when disabled transitions to true', async () => {
+    const onChange = jest.fn()
+    const { container, rerender } = render(
+      <TermsMarkdownEditor
+        value={'## 1. Objeto\n\nTexto bloqueado.'}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror')).toBeInTheDocument()
+    })
+
+    // Open Link popover while enabled
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Link' }))
+    })
+    expect(await screen.findByLabelText(/url do link/i)).toBeInTheDocument()
+
+    // Transition to disabled={true} -> popover must close immediately and controls must disable
+    rerender(
+      <TermsMarkdownEditor
+        value={'## 1. Objeto\n\nTexto bloqueado.'}
+        onChange={onChange}
+        disabled
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText(/url do link/i)).not.toBeInTheDocument()
+      expect(container.querySelector('.ProseMirror')).toHaveAttribute(
+        'contenteditable',
+        'false',
+      )
+    })
+
+    for (const name of TOOLBAR_CONTROL_NAMES) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
     expect(onChange).not.toHaveBeenCalled()
   })
 
