@@ -3,13 +3,21 @@
 import { cookies } from 'next/headers'
 
 import { persistTicketModulePermissions } from '@/auth/persist-ticket-permissions'
-import { getSessionCookieName, validateAndRefreshSession } from '@/auth/session'
+import {
+  clearSessionCookies,
+  getSessionCookieName,
+  serializeAccessToken,
+  serializeSession,
+  validateAndRefreshSession,
+} from '@/auth/session'
 import { config } from '@/config'
+import { TICKET_MODULE_PERMISSIONS_COOKIE } from '@/http/tickets/ticket-module-permissions-me'
 
 export type AcceptTermsActionCode =
   | 'outdated'
   | 'hash_mismatch'
   | 'unauthorized'
+  | 'not_found'
   | 'error'
 
 export interface AcceptTermsActionInput {
@@ -21,6 +29,35 @@ export interface AcceptTermsActionResult {
   success: boolean
   code?: AcceptTermsActionCode
   message: string | null
+}
+
+function clearAuthCookies() {
+  const cookieStore = cookies()
+  for (const cookie of clearSessionCookies()) {
+    cookieStore.set(cookie.name, cookie.value, cookie.options)
+  }
+  cookieStore.delete(TICKET_MODULE_PERMISSIONS_COOKIE)
+}
+
+function persistSessionCookies(
+  session: NonNullable<
+    Awaited<ReturnType<typeof validateAndRefreshSession>>['session']
+  >,
+) {
+  const cookieStore = cookies()
+  const sessionCookie = serializeSession(session)
+  const accessTokenCookie = serializeAccessToken(session)
+
+  cookieStore.set(
+    sessionCookie.name,
+    sessionCookie.value,
+    sessionCookie.options,
+  )
+  cookieStore.set(
+    accessTokenCookie.name,
+    accessTokenCookie.value,
+    accessTokenCookie.options,
+  )
 }
 
 async function readBackendErrorCode(
@@ -59,9 +96,10 @@ export async function acceptTermsAction(
   input: AcceptTermsActionInput,
 ): Promise<AcceptTermsActionResult> {
   const sessionValue = cookies().get(getSessionCookieName())?.value
-  const result = await validateAndRefreshSession(sessionValue, false, false)
+  const result = await validateAndRefreshSession(sessionValue, true, true)
 
   if (!result.session) {
+    clearAuthCookies()
     return {
       success: false,
       code: 'unauthorized',
@@ -85,6 +123,9 @@ export async function acceptTermsAction(
       cache: 'no-store',
     })
   } catch {
+    if (result.refreshed) {
+      persistSessionCookies(result.session)
+    }
     return {
       success: false,
       code: 'error',
@@ -93,10 +134,31 @@ export async function acceptTermsAction(
   }
 
   if (response.status === 401) {
+    clearAuthCookies()
     return {
       success: false,
       code: 'unauthorized',
       message: 'Sessão expirada. Entre novamente.',
+    }
+  }
+
+  persistSessionCookies(result.session)
+
+  if (response.status === 404) {
+    const maxAge = Math.max(
+      1,
+      Math.floor((result.session.accessTokenExpiresAt - Date.now()) / 1000),
+    )
+    await persistTicketModulePermissions(
+      result.session.accessToken,
+      result.session.sessionId,
+      maxAge,
+    )
+
+    return {
+      success: true,
+      code: 'not_found',
+      message: null,
     }
   }
 

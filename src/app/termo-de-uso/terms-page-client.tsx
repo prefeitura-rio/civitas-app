@@ -171,7 +171,6 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
       setChecked(false)
       setHasReachedEnd(false)
       setProgress(0)
-      setActionAlert(null)
       scrollToTop()
     }
   }, [versionKey, scrollToTop])
@@ -260,7 +259,7 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
         contentSha256: integrity.hash,
       })
 
-      if (result.success) {
+      if (result.success || result.code === 'not_found') {
         router.replace('/')
         router.refresh()
         return
@@ -268,7 +267,7 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
 
       if (result.code === 'unauthorized') {
         toast.error(result.message ?? 'Sessão expirada. Entre novamente.')
-        router.replace('/auth/sign-in')
+        await logout()
         return
       }
 
@@ -276,14 +275,17 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
         const message =
           result.message ??
           'Uma nova versão do Termo de Uso foi publicada. Releia o documento atualizado para continuar.'
+        const isHashMismatch = result.code === 'hash_mismatch'
 
         setChecked(false)
         setHasReachedEnd(false)
         setProgress(0)
         scrollToTop()
         setActionAlert({
-          variant: result.code === 'hash_mismatch' ? 'destructive' : 'default',
-          title: 'Nova versão do Termo de Uso publicada',
+          variant: isHashMismatch ? 'destructive' : 'default',
+          title: isHashMismatch
+            ? 'Divergência de integridade no documento'
+            : 'Nova versão do Termo de Uso publicada',
           message,
         })
         toast.warning(message)
@@ -468,7 +470,13 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
                   <Checkbox
                     id="terms-accept-checkbox"
                     checked={checked}
-                    onCheckedChange={(value) => setChecked(value === true)}
+                    onCheckedChange={(value) => {
+                      const nextChecked = value === true
+                      setChecked(nextChecked)
+                      if (nextChecked) {
+                        setActionAlert(null)
+                      }
+                    }}
                     disabled={!canCheck}
                   />
                   <Label

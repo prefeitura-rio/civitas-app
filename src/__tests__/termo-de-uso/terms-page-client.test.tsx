@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { acceptTermsAction } from '@/app/termo-de-uso/actions'
 import { TermsPageClient } from '@/app/termo-de-uso/terms-page-client'
+import { TICKET_MODULE_PERMISSIONS_COOKIE } from '@/http/tickets/ticket-module-permissions-me'
 import type { CurrentTerms } from '@/lib/terms-of-use'
 import { normalizeCanonicalMarkdown } from '@/lib/terms-of-use/canonical-markdown'
 import { logout } from '@/utils/logout'
@@ -32,6 +33,28 @@ jest.mock('@/auth/session', () => ({
   getSessionCookieName: jest.fn(() => 'session'),
   isValidSession: jest.fn(),
   validateAndRefreshSession: jest.fn(),
+  serializeSession: jest.fn((session: { accessToken: string }) => ({
+    name: 'session',
+    value: `sealed-${session.accessToken}`,
+    options: { httpOnly: true, path: '/', maxAge: 3600 },
+  })),
+  serializeAccessToken: jest.fn((session: { accessToken: string }) => ({
+    name: 'token',
+    value: session.accessToken,
+    options: { httpOnly: true, path: '/', maxAge: 3600 },
+  })),
+  clearSessionCookies: jest.fn(() => [
+    {
+      name: 'session',
+      value: '',
+      options: { httpOnly: true, path: '/', maxAge: 0 },
+    },
+    {
+      name: 'token',
+      value: '',
+      options: { httpOnly: true, path: '/', maxAge: 0 },
+    },
+  ]),
 }))
 
 jest.mock('@/auth/persist-ticket-permissions', () => ({
@@ -274,11 +297,11 @@ describe('TermsPageClient', () => {
       expect(mockRefresh).toHaveBeenCalled()
     })
 
-    it('resets checkbox, scroll, and progress, shows warning alert/toast, and refreshes router on 409 outdated', async () => {
+    it('preserves outdated warning alert across router.refresh rerender until user checks new version, then clears on checkbox check', async () => {
       mockClientHeight = 600
       mockScrollHeight = 400
 
-      const terms = buildTerms()
+      const termsV1 = buildTerms({ id: 'term-v1', version: '1.0.0' })
       mockAcceptTermsAction.mockResolvedValue({
         success: false,
         code: 'outdated',
@@ -286,7 +309,7 @@ describe('TermsPageClient', () => {
           'Uma nova versão do Termo de Uso foi publicada. Releia o documento atualizado para continuar.',
       })
 
-      render(<TermsPageClient terms={terms} />)
+      const { rerender } = render(<TermsPageClient terms={termsV1} />)
 
       const checkbox = screen.getByRole('checkbox')
       const acceptButton = screen.getByRole('button', {
@@ -306,9 +329,101 @@ describe('TermsPageClient', () => {
 
       expect(checkbox).not.toBeChecked()
       expect(toast.warning).toHaveBeenCalled()
-      expect(screen.getByRole('alert')).toHaveTextContent(/nova versão/i)
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Nova versão do Termo de Uso publicada/i,
+      )
       expect(mockRefresh).toHaveBeenCalled()
       expect(mockReplace).not.toHaveBeenCalled()
+
+      const termsV2Markdown = `${SAMPLE_MARKDOWN}\n\n## 3. Alterações\nNova cláusula.`
+      const termsV2 = buildTerms({
+        id: 'term-v2',
+        version: '2.0.0',
+        content_markdown: termsV2Markdown,
+        content_sha256: sha256Of(termsV2Markdown),
+      })
+
+      rerender(<TermsPageClient terms={termsV2} />)
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Nova versão do Termo de Uso publicada/i,
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Uma nova versão do Termo de Uso foi publicada/i,
+      )
+
+      await waitFor(() => {
+        expect(screen.getByRole('checkbox')).toBeEnabled()
+      })
+
+      fireEvent.click(screen.getByRole('checkbox'))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('calls logout() and does not redirect directly when acceptTermsAction returns unauthorized', async () => {
+      mockClientHeight = 600
+      mockScrollHeight = 400
+      mockLogout.mockResolvedValue(undefined as never)
+
+      const terms = buildTerms()
+      mockAcceptTermsAction.mockResolvedValue({
+        success: false,
+        code: 'unauthorized',
+        message: 'Sessão expirada. Entre novamente.',
+      })
+
+      render(<TermsPageClient terms={terms} />)
+
+      const checkbox = screen.getByRole('checkbox')
+      const acceptButton = screen.getByRole('button', {
+        name: /aceitar e continuar/i,
+      })
+
+      await waitFor(() => {
+        expect(checkbox).toBeEnabled()
+      })
+
+      fireEvent.click(checkbox)
+      await act(async () => {
+        fireEvent.click(acceptButton)
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'Sessão expirada. Entre novamente.',
+      )
+      expect(mockLogout).toHaveBeenCalledTimes(1)
+      expect(mockReplace).not.toHaveBeenCalled()
+    })
+
+    it('redirects to / when acceptTermsAction returns not_found (404)', async () => {
+      mockClientHeight = 600
+      mockScrollHeight = 400
+
+      const terms = buildTerms()
+      mockAcceptTermsAction.mockResolvedValue({
+        success: true,
+        code: 'not_found',
+        message: null,
+      })
+
+      render(<TermsPageClient terms={terms} />)
+
+      const checkbox = screen.getByRole('checkbox')
+      const acceptButton = screen.getByRole('button', {
+        name: /aceitar e continuar/i,
+      })
+
+      await waitFor(() => {
+        expect(checkbox).toBeEnabled()
+      })
+
+      fireEvent.click(checkbox)
+      await act(async () => {
+        fireEvent.click(acceptButton)
+      })
+
+      expect(mockReplace).toHaveBeenCalledWith('/')
+      expect(mockRefresh).toHaveBeenCalled()
     })
 
     it('calls window.print() on Imprimir / PDF and logout() on Sair', async () => {
@@ -430,10 +545,10 @@ describe('TermsPageClient', () => {
       expect(checkbox).toBeDisabled()
     })
 
-    it('handles 409 hash_mismatch by resetting acceptance state and refreshing router', async () => {
+    it('handles 409 hash_mismatch with distinct integrity title, resets acceptance state, refreshes router, and preserves alert across rerender', async () => {
       mockClientHeight = 600
       mockScrollHeight = 400
-      const terms = buildTerms()
+      const termsV1 = buildTerms({ id: 'term-v1' })
 
       mockAcceptTermsAction.mockResolvedValue({
         success: false,
@@ -442,7 +557,7 @@ describe('TermsPageClient', () => {
           'O conteúdo do termo foi alterado durante a verificação. Recarregue a página e leia a versão atual.',
       })
 
-      render(<TermsPageClient terms={terms} />)
+      const { rerender } = render(<TermsPageClient terms={termsV1} />)
 
       const checkbox = screen.getByRole('checkbox')
       const acceptButton = screen.getByRole('button', {
@@ -459,8 +574,27 @@ describe('TermsPageClient', () => {
       })
 
       expect(checkbox).not.toBeChecked()
-      expect(screen.getByRole('alert')).toHaveTextContent(/alterado/i)
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent(
+        /Divergência de integridade no documento/i,
+      )
+      expect(alert).toHaveTextContent(/alterado/i)
       expect(mockRefresh).toHaveBeenCalled()
+
+      const termsV2Markdown = `${SAMPLE_MARKDOWN}\n\n## 3. Nova Versão\nConteúdo atualizado.`
+      rerender(
+        <TermsPageClient
+          terms={buildTerms({
+            id: 'term-v2',
+            content_markdown: termsV2Markdown,
+            content_sha256: sha256Of(termsV2Markdown),
+          })}
+        />,
+      )
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Divergência de integridade no documento/i,
+      )
     })
   })
 })
@@ -495,11 +629,15 @@ describe('acceptTermsAction & requireActiveTerms', () => {
 
   const originalFetch = global.fetch
 
+  const mockCookieStore = {
+    get: jest.fn(() => ({ value: 'encrypted-session' })),
+    set: jest.fn(),
+    delete: jest.fn(),
+  }
+
   beforeEach(() => {
     jest.clearAllMocks()
-    cookies.mockReturnValue({
-      get: jest.fn(() => ({ value: 'encrypted-session' })),
-    })
+    cookies.mockReturnValue(mockCookieStore)
     isValidSession.mockReturnValue(true)
     validateAndRefreshSession.mockResolvedValue({
       session: {
@@ -507,6 +645,7 @@ describe('acceptTermsAction & requireActiveTerms', () => {
         sessionId: 'sess-456',
         accessTokenExpiresAt: Date.now() + 60_000,
       },
+      refreshed: false,
     })
   })
 
@@ -514,7 +653,7 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     global.fetch = originalFetch
   })
 
-  it('acceptTermsAction posts JSON payload, persists ticket permissions on 2xx, and maps 401/409 responses', async () => {
+  it('acceptTermsAction refreshes session, persists session & ticket permissions on 2xx/404, and clears auth cookies on 401/expired session', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -525,6 +664,21 @@ describe('acceptTermsAction & requireActiveTerms', () => {
       contentSha256: 'abc123',
     })
     expect(okResult).toEqual({ success: true, message: null })
+    expect(validateAndRefreshSession).toHaveBeenCalledWith(
+      'encrypted-session',
+      true,
+      true,
+    )
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'session',
+      'sealed-token-123',
+      expect.objectContaining({ httpOnly: true }),
+    )
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'token',
+      'token-123',
+      expect.objectContaining({ httpOnly: true }),
+    )
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringMatching(/\/terms-of-use\/accept$/),
       expect.objectContaining({
@@ -540,6 +694,32 @@ describe('acceptTermsAction & requireActiveTerms', () => {
         }),
       }),
     )
+    expect(persistTicketModulePermissions).toHaveBeenCalledWith(
+      'token-123',
+      'sess-456',
+      expect.any(Number),
+    )
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      session: {
+        accessToken: 'token-123',
+        sessionId: 'sess-456',
+        accessTokenExpiresAt: Date.now() + 60_000,
+      },
+      refreshed: false,
+    })
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+    } as Response)
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toEqual({ success: true, code: 'not_found', message: null })
     expect(persistTicketModulePermissions).toHaveBeenCalledWith(
       'token-123',
       'sess-456',
@@ -570,6 +750,16 @@ describe('acceptTermsAction & requireActiveTerms', () => {
       }),
     ).toMatchObject({ success: false, code: 'outdated' })
 
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      session: {
+        accessToken: 'token-123',
+        sessionId: 'sess-456',
+        accessTokenExpiresAt: Date.now() + 60_000,
+      },
+      refreshed: false,
+    })
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 401,
@@ -580,6 +770,41 @@ describe('acceptTermsAction & requireActiveTerms', () => {
         contentSha256: 'abc123',
       }),
     ).toMatchObject({ success: false, code: 'unauthorized' })
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'session',
+      '',
+      expect.objectContaining({ maxAge: 0 }),
+    )
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'token',
+      '',
+      expect.objectContaining({ maxAge: 0 }),
+    )
+    expect(mockCookieStore.delete).toHaveBeenCalledWith(
+      TICKET_MODULE_PERMISSIONS_COOKIE,
+    )
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      session: null,
+      shouldClear: true,
+      refreshed: false,
+    })
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toMatchObject({ success: false, code: 'unauthorized' })
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'session',
+      '',
+      expect.objectContaining({ maxAge: 0 }),
+    )
+    expect(mockCookieStore.delete).toHaveBeenCalledWith(
+      TICKET_MODULE_PERMISSIONS_COOKIE,
+    )
   })
 
   it('requireActiveTerms returns terms for both accepted: false and accepted: true, redirects / on 404, and /auth/sign-in on 401', async () => {
