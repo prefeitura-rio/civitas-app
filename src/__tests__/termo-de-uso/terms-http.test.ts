@@ -386,9 +386,6 @@ describe('useTermsVersions TanStack Query hooks', () => {
     ).toBe(false)
 
     mockedApi.get.mockClear()
-    client.setQueryDefaults([...TERMS_VERSIONS_QUERY_KEY, sampleDetail.id], {
-      staleTime: 60_000,
-    })
     const cachedDetailHook = renderHook(
       () => useTermsVersion(sampleDetail.id),
       { wrapper: Wrapper },

@@ -27,6 +27,7 @@ export function useTermsVersion(id: string | undefined, enabled = true) {
     queryKey: [...TERMS_VERSIONS_QUERY_KEY, id],
     queryFn: () => getTermsVersion(id!),
     enabled: Boolean(id) && enabled,
+    staleTime: 30_000,
   })
 }
 

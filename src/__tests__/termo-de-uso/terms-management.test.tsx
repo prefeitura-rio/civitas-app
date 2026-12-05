@@ -743,9 +743,7 @@ describe('Terms management App Router pages', () => {
       status: 'draft',
     })
 
-    mockGetTermsVersion
-      .mockResolvedValueOnce(draftA)
-      .mockResolvedValueOnce(draftB)
+    mockGetTermsVersion.mockResolvedValueOnce(draftA)
 
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -763,13 +761,17 @@ describe('Terms management App Router pages', () => {
     expect(await screen.findByDisplayValue('Rascunho A')).toBeInTheDocument()
     expect(screen.getByLabelText(/versão/i)).toHaveValue('1.1.0')
 
+    // Pre-populate warm cache for draft-b so isLoading stays false (no Spinner unmount)
+    queryClient.setQueryData(['terms-of-use', 'versions', 'draft-b'], draftB)
+
     rerender(
       <QueryClientProvider client={queryClient}>
         <TermoDeUsoDetailPage params={{ id: 'draft-b' }} />
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByDisplayValue('Rascunho B')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('Rascunho B')).toBeInTheDocument()
     expect(screen.getByLabelText(/versão/i)).toHaveValue('2.2.0')
   })
 
@@ -789,9 +791,7 @@ describe('Terms management App Router pages', () => {
       status: 'published',
     })
 
-    mockGetTermsVersion
-      .mockResolvedValueOnce(sourceA)
-      .mockResolvedValueOnce(sourceB)
+    mockGetTermsVersion.mockResolvedValueOnce(sourceA)
 
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -808,6 +808,13 @@ describe('Terms management App Router pages', () => {
     )
 
     expect(await screen.findByDisplayValue('Origem A')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/versão/i), {
+      target: { value: '1.9.9' },
+    })
+    expect(screen.getByLabelText(/versão/i)).toHaveValue('1.9.9')
+
+    // Pre-populate warm cache for src-b so isLoading stays false (no Spinner unmount)
+    queryClient.setQueryData(['terms-of-use', 'versions', 'src-b'], sourceB)
 
     mockSearchParams = new URLSearchParams('from=src-b')
     rerender(
@@ -816,7 +823,8 @@ describe('Terms management App Router pages', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByDisplayValue('Origem B')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('Origem B')).toBeInTheDocument()
     expect(screen.getByLabelText(/versão/i)).toHaveValue('')
   })
 })
