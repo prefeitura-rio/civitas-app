@@ -99,6 +99,74 @@ function escapeUnescapedPipes(text: string): string {
   return result
 }
 
+let isTiptapMarkdownStatePatched = false
+
+function patchTiptapMarkdownSerializerState(state: object): void {
+  if (isTiptapMarkdownStatePatched) {
+    return
+  }
+  const tiptapProto = Object.getPrototypeOf(state) as {
+    render?: unknown
+    markString?: unknown
+  } | null
+  const pmProto = tiptapProto
+    ? (Object.getPrototypeOf(tiptapProto) as {
+        render?: unknown
+        markString?: unknown
+      } | null)
+    : null
+
+  if (
+    tiptapProto &&
+    pmProto &&
+    typeof pmProto.render === 'function' &&
+    typeof pmProto.markString === 'function'
+  ) {
+    // prosemirror-markdown@1.14.1 already handles expelEnclosingWhitespace via
+    // inlineContext; tiptap-markdown@0.9.0's legacy trimInline corrupts marks
+    // that end a block (table cells, headings, list items).
+    tiptapProto.render = pmProto.render
+    tiptapProto.markString = pmProto.markString
+    isTiptapMarkdownStatePatched = true
+  }
+}
+
+const SafeMarkdown = Markdown.extend({
+  onBeforeCreate() {
+    this.parent?.()
+
+    const markdownStorage = (
+      this.editor.storage as unknown as {
+        markdown?: {
+          serializer?: {
+            serialize: (content: ProseMirrorNode) => string
+          }
+        }
+      }
+    ).markdown
+
+    const serializer = markdownStorage?.serializer
+    if (serializer && !isTiptapMarkdownStatePatched) {
+      const emptyDoc = this.editor.schema.topNodeType.createAndFill()
+      if (emptyDoc) {
+        Object.defineProperty(serializer, 'nodes', {
+          configurable: true,
+          value: {
+            paragraph: (state: object) => {
+              patchTiptapMarkdownSerializerState(state)
+            },
+          },
+        })
+        try {
+          serializer.serialize(emptyDoc)
+        } finally {
+          delete (serializer as unknown as Record<string, unknown>).nodes
+        }
+      }
+    }
+  },
+})
+
 const ResilientTable = Table.extend({
   addStorage() {
     return {
@@ -127,13 +195,12 @@ const ResilientTable = Table.extend({
           }
 
           try {
-            node.forEach((row, _offset, rowIndex) => {
-              state.write('| ')
-              row.forEach((cell, _cellOffset, colIndex) => {
-                if (colIndex > 0) {
-                  state.write(' | ')
-                }
+            const serializedRows: string[][] = []
+            let maxCols = 0
 
+            node.forEach((row) => {
+              const rowCells: string[] = []
+              row.forEach((cell) => {
                 const cellParts: string[] = []
                 cell.forEach((child) => {
                   const startLength = state.out.length
@@ -156,14 +223,39 @@ const ResilientTable = Table.extend({
                   }
                 })
 
-                state.write(escapeUnescapedPipes(cellParts.join(' ')))
+                rowCells.push(escapeUnescapedPipes(cellParts.join(' ')))
+
+                const colspanRaw = Number(cell.attrs?.colspan ?? 1)
+                const colspan =
+                  Number.isFinite(colspanRaw) && colspanRaw > 1
+                    ? Math.floor(colspanRaw)
+                    : 1
+                for (let span = 1; span < colspan; span++) {
+                  rowCells.push('')
+                }
               })
 
+              maxCols = Math.max(maxCols, rowCells.length)
+              serializedRows.push(rowCells)
+            })
+
+            if (maxCols === 0) {
+              return
+            }
+
+            serializedRows.forEach((rowCells, rowIndex) => {
+              state.write('| ')
+              for (let colIndex = 0; colIndex < maxCols; colIndex++) {
+                if (colIndex > 0) {
+                  state.write(' | ')
+                }
+                state.write(rowCells[colIndex] ?? '')
+              }
               state.write(' |')
               state.ensureNewLine()
 
               if (rowIndex === 0) {
-                const delimiterRow = Array.from({ length: row.childCount })
+                const delimiterRow = Array.from({ length: maxCols })
                   .map(() => '---')
                   .join(' | ')
                 state.write(`| ${delimiterRow} |`)
@@ -216,7 +308,7 @@ const EDITOR_EXTENSIONS = [
   TableRow,
   RestrictedTableHeader,
   RestrictedTableCell,
-  Markdown.configure({
+  SafeMarkdown.configure({
     html: false,
     tightLists: true,
     transformPastedText: true,

@@ -316,9 +316,7 @@ describe('TermsMarkdownEditor', () => {
 
     await waitFor(() => {
       const latest = onChange.mock.calls[onChange.mock.calls.length - 1][0]
-      expect(latest).toContain('Parte 1')
-      expect(latest).toContain('Parte 2')
-      expect(latest).toContain('Parte 3')
+      expect(latest).toContain('Parte 1 Parte 2 Parte 3')
     })
 
     for (const [emitted] of onChange.mock.calls) {
@@ -326,6 +324,87 @@ describe('TermsMarkdownEditor', () => {
       expect(emitted).not.toContain('[hardBreak]')
       expect(emitted).not.toContain('undefined')
     }
+  })
+
+  it('preserves trailing bold/italic marks in table cells, headings, and list items without character corruption, and handles colspan via maxCols', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor
+        value={[
+          '## 1. **Objeto** e *Escopo*',
+          '',
+          '- Item 1 **negrito**',
+          '',
+          'Parágrafo final',
+        ].join('\n')}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror h2')).toBeInTheDocument()
+    })
+
+    const editorRoot = container.querySelector('.ProseMirror') as HTMLElement
+
+    // Paste HTML table with trailing <strong>/<em> in headers and cells + pipe + multi-paragraph + colspan header
+    const htmlWithTrailingMarks = [
+      '<table>',
+      '<tr><td><strong>Campo</strong></td><td><strong>Descrição</strong></td></tr>',
+      '<tr><td>Texto <strong>Negrito</strong></td><td>| perigo</td></tr>',
+      '<tr><td><p>1</p><p>2</p></td><td><em>Final</em></td></tr>',
+      '</table>',
+    ].join('')
+
+    await act(async () => {
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) =>
+            type === 'text/html' ? htmlWithTrailingMarks : '',
+          types: ['text/html'],
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled()
+    })
+
+    const emitted = onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(emitted).toContain('## 1. **Objeto** e *Escopo*')
+    expect(emitted).toContain('- Item 1 **negrito**')
+    expect(emitted).toContain('| **Campo** | **Descrição** |')
+    expect(emitted).toContain('| Texto **Negrito** | \\| perigo |')
+    expect(emitted).toContain('| 1 2 | *Final* |')
+
+    // Paste HTML table whose first row has colspan="2" over 2 body columns -> must preserve maxCols
+    const colspanHtmlTable = [
+      '<table>',
+      '<tr><td colspan="2">Título</td></tr>',
+      '<tr><td>A</td><td>B</td></tr>',
+      '</table>',
+    ].join('')
+
+    await act(async () => {
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) =>
+            type === 'text/html' ? colspanHtmlTable : '',
+          types: ['text/html'],
+        },
+      })
+    })
+
+    await waitFor(() => {
+      const latest = onChange.mock.calls[onChange.mock.calls.length - 1][0]
+      expect(latest).toContain('| A | B |')
+    })
+
+    const latestWithColspan =
+      onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(latestWithColspan).toContain('| Título |  |')
+    expect(latestWithColspan).toContain('| --- | --- |')
+    expect(latestWithColspan).toContain('| A | B |')
   })
 
   it('rejects unsafe URLs like javascript:, data:, and /\\ when inserting links and accepts safe URLs', async () => {
@@ -489,9 +568,9 @@ describe('TermsMarkdownEditor', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('applies link to selected text and strips unsafe links from pasted HTML or Markdown', async () => {
+  it('applies link to selected text and strips unsafe links from pasted HTML or loaded Markdown', async () => {
     const onChange = jest.fn()
-    const { container } = render(
+    const { container, rerender } = render(
       <TermsMarkdownEditor
         value={'Consulte o Portal da Transparência agora.'}
         onChange={onChange}
@@ -557,6 +636,27 @@ describe('TermsMarkdownEditor', () => {
           types: ['text/html'],
         },
       })
+    })
+
+    expect(
+      container.querySelector('.ProseMirror a[href^="javascript:"]'),
+    ).toBeNull()
+    expect(container.querySelector('.ProseMirror a[href^="data:"]')).toBeNull()
+
+    // Load Markdown with unsafe links -> must also strip unsafe href marks
+    rerender(
+      <TermsMarkdownEditor
+        value={
+          '[Perigoso](javascript:alert(1)) e [Dados](data:text/html,1) e [Seguro](/privacidade)'
+        }
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(
+        container.querySelector('.ProseMirror a[href="/privacidade"]'),
+      ).toBeInTheDocument()
     })
 
     expect(
