@@ -51,7 +51,6 @@ claude.md
 
 # Generated at dev startup and container startup — never commit real values
 public/env-config.js
-public/pdf.worker.min.mjs
 
 # cursor
 .cursor/
@@ -61,3 +60,5 @@ public/pdf.worker.min.mjs
 .impeccable/
 
 .vscode/
+.agents/
+.superpowers/

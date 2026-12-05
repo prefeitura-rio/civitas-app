@@ -1,17 +1,10 @@
-import { copyFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import withMDX from '@next/mdx'
 import remarkGfm from 'remark-gfm'
 
-const require = createRequire(import.meta.url)
 const appDir = dirname(fileURLToPath(import.meta.url))
-copyFileSync(
-  require.resolve('pdfjs-dist/build/pdf.worker.min.mjs'),
-  join(appDir, 'public/pdf.worker.min.mjs'),
-)
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
