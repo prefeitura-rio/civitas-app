@@ -104,13 +104,14 @@ export function createTermsVersionsColumns({
       header: () => <div className="text-right">Ações</div>,
       cell: ({ row }) => {
         const item = row.original
+        const encodedId = encodeURIComponent(item.id)
 
         return (
           <div className="flex items-center justify-end gap-1.5">
             {item.status === 'draft' ? (
               <>
                 <Button asChild variant="outline" size="sm" className="gap-1.5">
-                  <Link href={`/configuracoes/termo-de-uso/${item.id}`}>
+                  <Link href={`/configuracoes/termo-de-uso/${encodedId}`}>
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Editar</span>
                   </Link>
@@ -126,7 +127,7 @@ export function createTermsVersionsColumns({
                 </Button>
                 <Button asChild variant="ghost" size="sm" className="gap-1.5">
                   <Link
-                    href={`/configuracoes/termo-de-uso/novo?from=${item.id}`}
+                    href={`/configuracoes/termo-de-uso/novo?from=${encodedId}`}
                   >
                     <CopyPlus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Duplicar</span>
@@ -146,14 +147,14 @@ export function createTermsVersionsColumns({
             ) : (
               <>
                 <Button asChild variant="outline" size="sm" className="gap-1.5">
-                  <Link href={`/configuracoes/termo-de-uso/${item.id}`}>
+                  <Link href={`/configuracoes/termo-de-uso/${encodedId}`}>
                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Visualizar</span>
                   </Link>
                 </Button>
                 <Button asChild variant="ghost" size="sm" className="gap-1.5">
                   <Link
-                    href={`/configuracoes/termo-de-uso/novo?from=${item.id}`}
+                    href={`/configuracoes/termo-de-uso/novo?from=${encodedId}`}
                   >
                     <CopyPlus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Duplicar</span>

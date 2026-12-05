@@ -412,6 +412,7 @@ describe('useTermsVersions TanStack Query hooks', () => {
     })
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: TERMS_VERSIONS_QUERY_KEY,
+      exact: true,
     })
 
     invalidateSpy.mockClear()
@@ -424,6 +425,7 @@ describe('useTermsVersions TanStack Query hooks', () => {
     })
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: TERMS_VERSIONS_QUERY_KEY,
+      exact: true,
     })
 
     invalidateSpy.mockClear()

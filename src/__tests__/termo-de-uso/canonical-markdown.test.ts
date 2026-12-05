@@ -99,6 +99,33 @@ describe('computeSha256Hex', () => {
       })
     }
   })
+
+  it('falls back to pure-TS SHA-256 when crypto.subtle.digest throws', async () => {
+    const sample = 'Termo CIVITAS — fallback on error'
+    const expected = createHash('sha256')
+      .update(normalizeCanonicalMarkdown(sample), 'utf8')
+      .digest('hex')
+
+    const originalCrypto = globalThis.crypto
+    Object.defineProperty(globalThis, 'crypto', {
+      value: {
+        subtle: {
+          digest: jest
+            .fn()
+            .mockRejectedValue(new Error('SubtleCrypto unsupported')),
+        },
+      },
+      configurable: true,
+    })
+    try {
+      await expect(computeSha256Hex(sample)).resolves.toBe(expected)
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', {
+        value: originalCrypto,
+        configurable: true,
+      })
+    }
+  })
 })
 
 describe('slugifyHeading', () => {
@@ -143,6 +170,16 @@ describe('extractTermsToc', () => {
         id: 'privacidade-e-dados-pessoais',
         title: 'Privacidade e Dados Pessoais',
       },
+    ])
+  })
+
+  it('avoids duplicate IDs when an explicit numbered heading collides with an auto-suffixed slug', () => {
+    const md = ['## Anexo', '## Anexo 2', '## Anexo'].join('\n')
+
+    expect(extractTermsToc(md)).toEqual([
+      { id: 'anexo', title: 'Anexo' },
+      { id: 'anexo-2', title: 'Anexo 2' },
+      { id: 'anexo-3', title: 'Anexo' },
     ])
   })
 })

@@ -83,6 +83,17 @@ describe('TermsMarkdownEditor', () => {
         expect(screen.getByRole('button', { name })).toBeInTheDocument()
       }
 
+      // Toggle buttons expose aria-pressed, while non-toggle action buttons omit it
+      expect(screen.getByRole('button', { name: 'Negrito' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+      for (const actionName of ['Tabela', 'Desfazer', 'Refazer']) {
+        expect(
+          screen.getByRole('button', { name: actionName }),
+        ).not.toHaveAttribute('aria-pressed')
+      }
+
       expect(screen.getByText('2 seções no Sumário')).toBeInTheDocument()
 
       await waitFor(() => {

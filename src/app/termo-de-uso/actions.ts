@@ -95,8 +95,30 @@ async function readBackendErrorCode(
 export async function acceptTermsAction(
   input: AcceptTermsActionInput,
 ): Promise<AcceptTermsActionResult> {
+  if (
+    typeof input?.termVersionId !== 'string' ||
+    !input.termVersionId.trim() ||
+    typeof input?.contentSha256 !== 'string' ||
+    !input.contentSha256.trim()
+  ) {
+    return {
+      success: false,
+      code: 'error',
+      message: 'Não foi possível registrar o aceite.',
+    }
+  }
+
   const sessionValue = cookies().get(getSessionCookieName())?.value
-  const result = await validateAndRefreshSession(sessionValue, true, true)
+  let result: Awaited<ReturnType<typeof validateAndRefreshSession>>
+  try {
+    result = await validateAndRefreshSession(sessionValue, true, true)
+  } catch {
+    return {
+      success: false,
+      code: 'error',
+      message: 'Não foi possível registrar o aceite.',
+    }
+  }
 
   if (!result.session) {
     clearAuthCookies()

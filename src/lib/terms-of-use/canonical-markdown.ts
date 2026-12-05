@@ -159,8 +159,12 @@ export async function computeSha256Hex(markdown: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle
 
   if (subtle) {
-    const digest = await subtle.digest('SHA-256', bytes as BufferSource)
-    return bytesToHex(new Uint8Array(digest))
+    try {
+      const digest = await subtle.digest('SHA-256', bytes as BufferSource)
+      return bytesToHex(new Uint8Array(digest))
+    } catch {
+      return sha256FallbackHex(bytes)
+    }
   }
 
   return sha256FallbackHex(bytes)
@@ -188,6 +192,7 @@ export function extractTermsToc(canonicalMarkdown: string): TermsTocItem[] {
   const lines = canonicalMarkdown.split(/\r?\n/)
   const toc: TermsTocItem[] = []
   const slugCounts = new Map<string, number>()
+  const usedIds = new Set<string>()
 
   let activeFenceChar: string | null = null
   let activeFenceLength = 0
@@ -231,10 +236,18 @@ export function extractTermsToc(canonicalMarkdown: string): TermsTocItem[] {
     }
 
     const baseSlug = slugifyHeading(title)
-    const count = (slugCounts.get(baseSlug) ?? 0) + 1
-    slugCounts.set(baseSlug, count)
-
-    const id = count === 1 ? baseSlug : `${baseSlug}-${count}`
+    let id = baseSlug
+    if (usedIds.has(id)) {
+      let suffix = Math.max(2, (slugCounts.get(baseSlug) ?? 1) + 1)
+      while (usedIds.has(`${baseSlug}-${suffix}`)) {
+        suffix += 1
+      }
+      slugCounts.set(baseSlug, suffix)
+      id = `${baseSlug}-${suffix}`
+    } else {
+      slugCounts.set(baseSlug, 1)
+    }
+    usedIds.add(id)
     toc.push({ id, title })
   }
 

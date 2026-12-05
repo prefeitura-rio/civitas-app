@@ -395,6 +395,41 @@ describe('TermsPageClient', () => {
       expect(mockReplace).not.toHaveBeenCalled()
     })
 
+    it('shows destructive alert and toast when acceptTermsAction throws unexpectedly, without swallowing NEXT_REDIRECT from logout', async () => {
+      mockClientHeight = 600
+      mockScrollHeight = 400
+
+      const terms = buildTerms()
+      mockAcceptTermsAction.mockRejectedValueOnce(new Error('Network failure'))
+
+      render(<TermsPageClient terms={terms} />)
+
+      const checkbox = screen.getByRole('checkbox')
+      const acceptButton = screen.getByRole('button', {
+        name: /aceitar e continuar/i,
+      })
+
+      await waitFor(() => {
+        expect(checkbox).toBeEnabled()
+      })
+      expect(screen.getByText('✓ Leitura concluída')).toBeInTheDocument()
+
+      fireEvent.click(checkbox)
+      await act(async () => {
+        fireEvent.click(acceptButton)
+      })
+
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent('Erro ao registrar aceite')
+      expect(alert).toHaveTextContent('Não foi possível registrar o aceite.')
+      expect(toast.error).toHaveBeenCalledWith(
+        'Não foi possível registrar o aceite.',
+      )
+      expect(mockLogout).not.toHaveBeenCalled()
+      expect(mockReplace).not.toHaveBeenCalled()
+      expect(acceptButton).toBeEnabled()
+    })
+
     it('redirects to / when acceptTermsAction returns not_found (404)', async () => {
       mockClientHeight = 600
       mockScrollHeight = 400
@@ -805,6 +840,34 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     expect(mockCookieStore.delete).toHaveBeenCalledWith(
       TICKET_MODULE_PERMISSIONS_COOKIE,
     )
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: '   ',
+        contentSha256: 'abc123',
+      }),
+    ).toEqual({
+      success: false,
+      code: 'error',
+      message: 'Não foi possível registrar o aceite.',
+    })
+    expect(validateAndRefreshSession).not.toHaveBeenCalled()
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockRejectedValueOnce(new Error('Session error'))
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toEqual({
+      success: false,
+      code: 'error',
+      message: 'Não foi possível registrar o aceite.',
+    })
   })
 
   it('requireActiveTerms returns terms for both accepted: false and accepted: true, redirects / on 404, and /auth/sign-in on 401', async () => {

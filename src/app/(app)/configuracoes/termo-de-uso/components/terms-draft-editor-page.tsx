@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, ArrowLeft, Save, Send } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -88,7 +88,9 @@ function buildInitialValues(
       subtitle: initialDraft.subtitle ?? '',
       effective_label: initialDraft.effective_label,
       change_summary: initialDraft.change_summary ?? '',
-      content_markdown: initialDraft.content_markdown,
+      content_markdown: normalizeCanonicalMarkdown(
+        initialDraft.content_markdown,
+      ),
     }
   }
 
@@ -99,7 +101,9 @@ function buildInitialValues(
       subtitle: prefillFrom.subtitle ?? '',
       effective_label: prefillFrom.effective_label,
       change_summary: '',
-      content_markdown: prefillFrom.content_markdown,
+      content_markdown: normalizeCanonicalMarkdown(
+        prefillFrom.content_markdown,
+      ),
     }
   }
 
@@ -136,6 +140,7 @@ export function TermsDraftEditorPage({
   const [persistedDraftId, setPersistedDraftId] = useState<string | null>(
     initialDraft?.id ?? null,
   )
+  const inFlightRef = useRef(false)
   const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor')
   const [previewSha256, setPreviewSha256] = useState<string | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -172,17 +177,28 @@ export function TermsDraftEditorPage({
       return
     }
     let cancelled = false
-    computeSha256Hex(watchedMarkdown || '').then((hash) => {
-      if (!cancelled) {
-        setPreviewSha256(hash)
-      }
-    })
+    setPreviewSha256(null)
+    computeSha256Hex(watchedMarkdown || '')
+      .then((hash) => {
+        if (!cancelled) {
+          setPreviewSha256(hash)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPreviewSha256(null)
+        }
+      })
     return () => {
       cancelled = true
     }
   }, [activeTab, watchedMarkdown])
 
   const handleSaveDraft = async (values: TermsDraftFormValues) => {
+    if (inFlightRef.current) {
+      return
+    }
+    inFlightRef.current = true
     setApiError(null)
     const payload = toPayload(values)
 
@@ -192,7 +208,9 @@ export function TermsDraftEditorPage({
         setPersistedDraftId(created.id)
         reset(buildInitialValues(created))
         toast.success(`Rascunho v${created.version} salvo com sucesso.`)
-        router.replace(`/configuracoes/termo-de-uso/${created.id}`)
+        router.replace(
+          `/configuracoes/termo-de-uso/${encodeURIComponent(created.id)}`,
+        )
       } else {
         const updated = await updateDraftMutation.mutateAsync({
           id: persistedDraftId,
@@ -208,10 +226,15 @@ export function TermsDraftEditorPage({
       )
       setApiError(message)
       toast.error(message)
+    } finally {
+      inFlightRef.current = false
     }
   }
 
   const handleOpenPublishDialog = async () => {
+    if (isSubmitting || inFlightRef.current) {
+      return
+    }
     setApiError(null)
     const valid = await trigger()
     if (!valid) {
@@ -224,62 +247,69 @@ export function TermsDraftEditorPage({
     event: React.MouseEvent<HTMLButtonElement>,
   ) => {
     event.preventDefault()
-    if (isSubmitting) {
+    if (isSubmitting || inFlightRef.current) {
       return
     }
 
+    inFlightRef.current = true
     setApiError(null)
     const payload = toPayload(getValues())
     let targetId = persistedDraftId
     let createdDuringPublish = false
 
     try {
-      if (!targetId) {
-        const created = await createDraftMutation.mutateAsync(payload)
-        targetId = created.id
-        createdDuringPublish = true
-        setPersistedDraftId(created.id)
-        reset(buildInitialValues(created))
-      } else if (isDirty) {
-        const updated = await updateDraftMutation.mutateAsync({
-          id: targetId,
-          payload,
-        })
-        reset(buildInitialValues(updated))
+      try {
+        if (!targetId) {
+          const created = await createDraftMutation.mutateAsync(payload)
+          targetId = created.id
+          createdDuringPublish = true
+          setPersistedDraftId(created.id)
+          reset(buildInitialValues(created))
+        } else if (isDirty) {
+          const updated = await updateDraftMutation.mutateAsync({
+            id: targetId,
+            payload,
+          })
+          reset(buildInitialValues(updated))
+        }
+      } catch (error) {
+        const message = extractTermsApiErrorMessage(
+          error,
+          'Não foi possível salvar o rascunho antes da publicação.',
+        )
+        setApiError(message)
+        toast.error(message)
+        setPublishDialogOpen(false)
+        return
       }
-    } catch (error) {
-      const message = extractTermsApiErrorMessage(
-        error,
-        'Não foi possível salvar o rascunho antes da publicação.',
-      )
-      setApiError(message)
-      toast.error(message)
-      setPublishDialogOpen(false)
-      return
-    }
 
-    try {
-      await publishMutation.mutateAsync(targetId)
-    } catch (error) {
-      if (createdDuringPublish) {
-        router.replace(`/configuracoes/termo-de-uso/${targetId}`)
+      try {
+        await publishMutation.mutateAsync(targetId)
+      } catch (error) {
+        if (createdDuringPublish) {
+          router.replace(
+            `/configuracoes/termo-de-uso/${encodeURIComponent(targetId)}`,
+          )
+        }
+        const message = extractTermsApiErrorMessage(
+          error,
+          'Não foi possível publicar esta versão do Termo de Uso.',
+        )
+        setApiError(message)
+        toast.error(message)
+        setPublishDialogOpen(false)
+        return
       }
-      const message = extractTermsApiErrorMessage(
-        error,
-        'Não foi possível publicar esta versão do Termo de Uso.',
-      )
-      setApiError(message)
-      toast.error(message)
-      setPublishDialogOpen(false)
-      return
-    }
 
-    toast.success(
-      `Versão v${payload.version} publicada! Leia e aceite a nova versão para continuar.`,
-    )
-    setPublishDialogOpen(false)
-    router.replace('/termo-de-uso')
-    router.refresh()
+      toast.success(
+        `Versão v${payload.version} publicada! Leia e aceite a nova versão para continuar.`,
+      )
+      setPublishDialogOpen(false)
+      router.replace('/termo-de-uso')
+      router.refresh()
+    } finally {
+      inFlightRef.current = false
+    }
   }
 
   const handleBack = () => {
@@ -448,7 +478,7 @@ export function TermsDraftEditorPage({
               leitor oficial.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-4">
+          <CardContent className="space-y-2 pt-4">
             <Tabs
               value={activeTab}
               onValueChange={(value) =>
@@ -470,7 +500,7 @@ export function TermsDraftEditorPage({
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="editor" className="mt-4 space-y-2">
+              <TabsContent value="editor" className="mt-4">
                 <Controller
                   name="content_markdown"
                   control={control}
@@ -482,7 +512,6 @@ export function TermsDraftEditorPage({
                     />
                   )}
                 />
-                <InputError message={errors.content_markdown?.message} />
               </TabsContent>
 
               <TabsContent value="preview" className="mt-4">
@@ -501,6 +530,7 @@ export function TermsDraftEditorPage({
                 </div>
               </TabsContent>
             </Tabs>
+            <InputError message={errors.content_markdown?.message} />
           </CardContent>
         </Card>
       </form>
@@ -516,7 +546,7 @@ export function TermsDraftEditorPage({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Publicar a versão {watchedVersion?.trim() || ''}?
+              Publicar a versão v{watchedVersion?.trim() || ''}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Todos os usuários do APP CIVITAS (incluindo você) precisarão ler e

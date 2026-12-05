@@ -256,7 +256,7 @@ export function TermsVersionsDashboard() {
                       className="gap-1.5"
                     >
                       <Link
-                        href={`/configuracoes/termo-de-uso/${activeVersion.id}`}
+                        href={`/configuracoes/termo-de-uso/${encodeURIComponent(activeVersion.id)}`}
                       >
                         <Eye className="h-4 w-4" aria-hidden="true" />
                         <span>Visualizar</span>
@@ -269,7 +269,7 @@ export function TermsVersionsDashboard() {
                       className="gap-1.5"
                     >
                       <Link
-                        href={`/configuracoes/termo-de-uso/novo?from=${activeVersion.id}`}
+                        href={`/configuracoes/termo-de-uso/novo?from=${encodeURIComponent(activeVersion.id)}`}
                       >
                         <CopyPlus className="h-4 w-4" aria-hidden="true" />
                         <span>Duplicar para rascunho</span>

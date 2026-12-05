@@ -474,6 +474,116 @@ describe('TermsDraftEditorPage', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
+  it('keeps content validation error visible when saving or publishing from the Pré-visualização tab', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<TermsDraftEditorPage />)
+
+    fireEvent.change(screen.getByLabelText(/versão/i), {
+      target: { value: '1.0.0' },
+    })
+    fireEvent.change(screen.getByLabelText(/vigência/i), {
+      target: { value: 'Vigente em 2027' },
+    })
+    fireEvent.change(screen.getByLabelText(/^título/i), {
+      target: { value: 'Termo Sem Conteúdo' },
+    })
+
+    await user.click(screen.getByRole('tab', { name: /pré-visualização/i }))
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /salvar rascunho/i }))
+    })
+
+    expect(
+      await screen.findByText(/o conteúdo do termo não pode estar vazio/i),
+    ).toBeInTheDocument()
+    expect(mockCreateTermsDraft).not.toHaveBeenCalled()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /publicar versão/i }))
+    })
+
+    expect(
+      await screen.findByText(/o conteúdo do termo não pode estar vazio/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('prevents duplicate draft creation on rapid double-submit and normalizes initial markdown so form is not falsely dirty', async () => {
+    let resolveCreate!: (value: TermsVersionDetail) => void
+    mockCreateTermsDraft.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+
+    const draftWithCrLf = makeDetail({
+      id: 'draft-norm',
+      version: '1.2.0',
+      content_markdown: '## 1. Objeto  \r\n\r\nTexto com CRLF.  \r\n',
+    })
+
+    const { unmount } = renderWithQueryClient(
+      <TermsDraftEditorPage initialDraft={draftWithCrLf} />,
+    )
+
+    // Clicking Voltar immediately should NOT open discard dialog (initial markdown normalized)
+    fireEvent.click(screen.getByRole('button', { name: /voltar/i }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockPush).toHaveBeenCalledWith('/configuracoes/termo-de-uso')
+    unmount()
+
+    const prefill = makeDetail({
+      id: 'prefill-1',
+      version: '1.0.0',
+      content_markdown: '## 1. Objeto\n\nConteúdo válido.',
+    })
+    const created = makeDetail({
+      id: 'draft/special?id=1',
+      version: '3.0.0',
+      title: prefill.title,
+      effective_label: prefill.effective_label,
+      content_markdown: prefill.content_markdown,
+    })
+
+    renderWithQueryClient(<TermsDraftEditorPage prefillFrom={prefill} />)
+
+    fireEvent.change(screen.getByLabelText(/versão/i), {
+      target: { value: '3.0.0' },
+    })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /publicar versão/i }))
+    })
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Publicar a versão v3.0.0?')
+    const confirmBtn = within(dialog).getByRole('button', {
+      name: /^publicar$/i,
+    })
+
+    mockPublishTermsVersion.mockRejectedValueOnce(new Error('Publish failed'))
+
+    await act(async () => {
+      fireEvent.click(confirmBtn)
+      fireEvent.click(confirmBtn)
+    })
+
+    expect(mockCreateTermsDraft).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveCreate(created)
+    })
+
+    await waitFor(() => {
+      expect(mockPublishTermsVersion).toHaveBeenCalledTimes(1)
+      expect(mockReplace).toHaveBeenCalledWith(
+        `/configuracoes/termo-de-uso/${encodeURIComponent(created.id)}`,
+      )
+    })
+  })
+
   it('switches to Pré-visualização tab and renders TermsDocumentView with current content and live SHA-256 hash', async () => {
     const user = userEvent.setup()
     const markdown = '## 1. Objeto\n\nTexto da versão preliminar.'

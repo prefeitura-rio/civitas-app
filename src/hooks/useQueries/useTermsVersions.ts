@@ -67,6 +67,7 @@ export function useUpdateTermsDraft() {
       )
       return queryClient.invalidateQueries({
         queryKey: TERMS_VERSIONS_QUERY_KEY,
+        exact: true,
       })
     },
   })
@@ -83,6 +84,7 @@ export function useDeleteTermsDraft() {
       })
       return queryClient.invalidateQueries({
         queryKey: TERMS_VERSIONS_QUERY_KEY,
+        exact: true,
       })
     },
   })

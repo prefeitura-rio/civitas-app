@@ -135,8 +135,8 @@ function patchTiptapMarkdownSerializerState(state: object): void {
 }
 
 const SafeMarkdown = Markdown.extend({
-  onBeforeCreate() {
-    this.parent?.()
+  onBeforeCreate(event) {
+    this.parent?.(event)
 
     const markdownStorage = (
       this.editor.storage as unknown as {
@@ -392,7 +392,7 @@ interface ToolbarButtonProps {
 
 function ToolbarButton({
   label,
-  active = false,
+  active,
   disabled = false,
   onClick,
   children,
@@ -644,7 +644,6 @@ export function TermsMarkdownEditor({
 
         <ToolbarButton
           label="Tabela"
-          active={Boolean(editorState?.isTable)}
           disabled={disabled || !editor || Boolean(editorState?.isTable)}
           onClick={() => {
             if (!editor || editor.isActive('table')) {
@@ -666,23 +665,25 @@ export function TermsMarkdownEditor({
               type="button"
               variant="ghost"
               size="sm"
+              aria-label="+ Linha"
               disabled={disabled}
               onClick={() => editor?.chain().focus().addRowAfter().run()}
               className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>+ Linha</span>
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Linha</span>
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              aria-label="+ Coluna"
               disabled={disabled}
               onClick={() => editor?.chain().focus().addColumnAfter().run()}
               className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>+ Coluna</span>
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Coluna</span>
             </Button>
             <Button
               type="button"

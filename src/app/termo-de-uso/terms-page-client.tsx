@@ -254,10 +254,22 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
     setActionAlert(null)
 
     try {
-      const result = await acceptTermsAction({
-        termVersionId: terms.id,
-        contentSha256: integrity.hash,
-      })
+      let result: Awaited<ReturnType<typeof acceptTermsAction>>
+      try {
+        result = await acceptTermsAction({
+          termVersionId: terms.id,
+          contentSha256: integrity.hash,
+        })
+      } catch {
+        const errorMessage = 'Não foi possível registrar o aceite.'
+        setActionAlert({
+          variant: 'destructive',
+          title: 'Erro ao registrar aceite',
+          message: errorMessage,
+        })
+        toast.error(errorMessage)
+        return
+      }
 
       if (result.success || result.code === 'not_found') {
         router.replace('/')
@@ -414,7 +426,7 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
           </div>
         ) : null}
 
-        {actionAlert ? (
+        {!isReadOnly && actionAlert ? (
           <div className="mx-auto w-full max-w-[1120px] px-4 pt-6 lg:px-6 print:hidden">
             <Alert variant={actionAlert.variant}>
               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
@@ -487,11 +499,17 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
                     plataforma CIVITAS.
                   </Label>
                 </div>
-                {!hasReachedEnd && integrity.status !== 'mismatch' ? (
-                  <p className="pl-6 text-xs text-muted-foreground">
-                    Role até o final do documento para habilitar o aceite (
-                    {progress}%).
-                  </p>
+                {integrity.status !== 'mismatch' ? (
+                  hasReachedEnd ? (
+                    <p className="mt-0 pl-6 text-xs text-emerald-400">
+                      ✓ Leitura concluída
+                    </p>
+                  ) : (
+                    <p className="mt-0 pl-6 text-xs text-muted-foreground">
+                      Role até o final do documento para habilitar o aceite (
+                      {progress}%).
+                    </p>
+                  )
                 ) : null}
               </div>
 
@@ -513,7 +531,7 @@ export function TermsPageClient({ terms }: TermsPageClientProps) {
                 >
                   {isSubmitting ? (
                     <>
-                      <Spinner />
+                      <Spinner className="text-current" />
                       <span className="ml-2">Registrando aceite...</span>
                     </>
                   ) : (
