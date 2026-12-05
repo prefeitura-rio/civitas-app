@@ -67,6 +67,9 @@ type HardBreakSerializer = (
 
 interface MutableTableSerializerState {
   out: string
+  closed: ProseMirrorNode | null
+  delim: string
+  startOfLine: boolean
   inTable?: boolean
   nodes: Record<string, HardBreakSerializer | undefined>
   write: (text?: string) => void
@@ -195,49 +198,64 @@ const ResilientTable = Table.extend({
           }
 
           try {
+            const prevOut = state.out
+            const prevClosed = state.closed
+            const prevDelim = state.delim
+            const prevStartOfLine = state.startOfLine
+
             const serializedRows: string[][] = []
             let maxCols = 0
 
-            node.forEach((row) => {
-              const rowCells: string[] = []
-              row.forEach((cell) => {
-                const cellParts: string[] = []
-                cell.forEach((child) => {
-                  const startLength = state.out.length
-                  if (child.isTextblock) {
-                    state.renderInline(child)
-                  } else if (child.textContent.trim()) {
-                    state.write(child.textContent)
-                  }
-                  const rendered = state.out.slice(startLength)
-                  state.out = state.out.slice(0, startLength)
+            try {
+              node.forEach((row) => {
+                const rowCells: string[] = []
+                row.forEach((cell) => {
+                  const cellParts: string[] = []
+                  cell.forEach((child) => {
+                    state.out = ''
+                    state.closed = null
+                    state.delim = ''
+                    state.startOfLine = true
 
-                  const normalizedPart = rendered
-                    .replace(/\\\r?\n/g, ' ')
-                    .replace(/\r?\n/g, ' ')
-                    .replace(/\s+/g, ' ')
-                    .trim()
+                    if (child.isTextblock) {
+                      state.renderInline(child)
+                    } else if (child.textContent.trim()) {
+                      state.write(child.textContent)
+                    }
+                    const rendered = state.out
 
-                  if (normalizedPart) {
-                    cellParts.push(normalizedPart)
+                    const normalizedPart = rendered
+                      .replace(/\\\r?\n/g, ' ')
+                      .replace(/\r?\n/g, ' ')
+                      .replace(/\s+/g, ' ')
+                      .trim()
+
+                    if (normalizedPart) {
+                      cellParts.push(normalizedPart)
+                    }
+                  })
+
+                  rowCells.push(escapeUnescapedPipes(cellParts.join(' ')))
+
+                  const colspanRaw = Number(cell.attrs?.colspan ?? 1)
+                  const colspan =
+                    Number.isFinite(colspanRaw) && colspanRaw > 1
+                      ? Math.floor(colspanRaw)
+                      : 1
+                  for (let span = 1; span < colspan; span++) {
+                    rowCells.push('')
                   }
                 })
 
-                rowCells.push(escapeUnescapedPipes(cellParts.join(' ')))
-
-                const colspanRaw = Number(cell.attrs?.colspan ?? 1)
-                const colspan =
-                  Number.isFinite(colspanRaw) && colspanRaw > 1
-                    ? Math.floor(colspanRaw)
-                    : 1
-                for (let span = 1; span < colspan; span++) {
-                  rowCells.push('')
-                }
+                maxCols = Math.max(maxCols, rowCells.length)
+                serializedRows.push(rowCells)
               })
-
-              maxCols = Math.max(maxCols, rowCells.length)
-              serializedRows.push(rowCells)
-            })
+            } finally {
+              state.out = prevOut
+              state.closed = prevClosed
+              state.delim = prevDelim
+              state.startOfLine = prevStartOfLine
+            }
 
             if (maxCols === 0) {
               return

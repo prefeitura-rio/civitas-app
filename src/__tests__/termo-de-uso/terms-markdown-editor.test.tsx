@@ -56,6 +56,10 @@ beforeAll(() => {
   }
 })
 
+afterEach(() => {
+  window.getSelection()?.removeAllRanges()
+})
+
 describe('TermsMarkdownEditor', () => {
   it('renders accessible toolbar controls and live TOC section count without Tiptap duplicate warnings', async () => {
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
@@ -402,9 +406,73 @@ describe('TermsMarkdownEditor', () => {
 
     const latestWithColspan =
       onChange.mock.calls[onChange.mock.calls.length - 1][0]
-    expect(latestWithColspan).toContain('| Título |  |')
-    expect(latestWithColspan).toContain('| --- | --- |')
-    expect(latestWithColspan).toContain('| A | B |')
+    expect(latestWithColspan).toContain(
+      '\n\n| Título |  |\n| --- | --- |\n| A | B |',
+    )
+  })
+
+  it('preserves blank-line block separators (\\n\\n) before tables after paragraphs, headings, and consecutive tables', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor
+        value={[
+          '## 1. Introdução',
+          '',
+          '| H1 | H2 |',
+          '| --- | --- |',
+          '| V1 | V2 |',
+          '',
+          'Parágrafo intermediário.',
+          '',
+          '| A | B |',
+          '| --- | --- |',
+          '| 1 | 2 |',
+          '',
+          '| C | D |',
+          '| --- | --- |',
+          '| 3 | 4 |',
+        ].join('\n')}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('.ProseMirror table')).toHaveLength(3)
+    })
+
+    // Trigger an edit in the first H2 so onUpdate emits full canonical markdown
+    const editorRoot = container.querySelector('.ProseMirror') as HTMLElement
+    const firstHeading = container.querySelector(
+      '.ProseMirror h2',
+    ) as HTMLElement
+    editorRoot.focus()
+    const textNode = firstHeading.firstChild as Text
+    const range = document.createRange()
+    range.setStart(textNode, textNode.textContent!.length)
+    range.collapse(true)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+
+    await act(async () => {
+      document.dispatchEvent(new Event('selectionchange'))
+      fireEvent.paste(editorRoot, {
+        clipboardData: {
+          getData: (type: string) =>
+            type === 'text/plain' ? ' Atualizada' : '',
+          types: ['text/plain'],
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled()
+    })
+
+    const emitted = onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(emitted).toContain('## 1. Introdução Atualizada\n\n| H1 | H2 |')
+    expect(emitted).toContain('Parágrafo intermediário.\n\n| A | B |')
+    expect(emitted).toContain('| 1 | 2 |\n\n| C | D |')
   })
 
   it('rejects unsafe URLs like javascript:, data:, and /\\ when inserting links and accepts safe URLs', async () => {
@@ -451,6 +519,7 @@ describe('TermsMarkdownEditor', () => {
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalled()
+      expect(screen.queryByLabelText(/url do link/i)).not.toBeInTheDocument()
     })
 
     const emitted = onChange.mock.calls[onChange.mock.calls.length - 1][0]
@@ -461,7 +530,24 @@ describe('TermsMarkdownEditor', () => {
       ),
     ).toBeInTheDocument()
 
-    // Reopen Link popover while cursor is on the inserted link and remove it
+    // Select the inserted link in the editor and reopen Link popover to remove it
+    const insertedLink = container.querySelector(
+      '.ProseMirror a[href="https://prefeitura.rio/civitas"]',
+    ) as HTMLElement
+    const linkTextNode = insertedLink.firstChild as Text
+    const editorRoot = container.querySelector('.ProseMirror') as HTMLElement
+    editorRoot.focus()
+    const linkRange = document.createRange()
+    linkRange.setStart(linkTextNode, 1)
+    linkRange.collapse(true)
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(linkRange)
+    await act(async () => {
+      document.dispatchEvent(new Event('selectionchange'))
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Link' }))
     })
