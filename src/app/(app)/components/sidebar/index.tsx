@@ -20,8 +20,10 @@ import { SidebarButton } from './components/sidebar-button'
 
 export function Sidebar({
   initialTicketModulePermissions,
+  hasActiveTerms = false,
 }: {
   initialTicketModulePermissions: TicketModulePermissionsMeOut | null
+  hasActiveTerms?: boolean
 }) {
   const { data: profile } = useProfile()
   const {
@@ -108,6 +110,13 @@ export function Sidebar({
             title={'Novidades'}
             path="/novidades"
           />
+          {hasActiveTerms ? (
+            <SidebarButton
+              icon="FileText"
+              title="Termo de Uso"
+              path="/termo-de-uso"
+            />
+          ) : null}
           <Separator className="-mb-1 -mt-1" />
           <Button
             variant="ghost"

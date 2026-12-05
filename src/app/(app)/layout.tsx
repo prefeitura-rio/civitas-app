@@ -68,6 +68,7 @@ export default async function AppLayout({
                 <SessionActivityTracker />
                 <Sidebar
                   initialTicketModulePermissions={ticketPermissionsFromCookie}
+                  hasActiveTerms={terms !== null}
                 />
                 <ImpersonationShell>{children}</ImpersonationShell>
               </div>

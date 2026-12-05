@@ -14,6 +14,7 @@ export interface Module {
   ticketScreenCode?: string
   /** Exibe o item se o usuário tiver permissão de visualização em qualquer uma das telas. */
   ticketScreenCodes?: readonly string[]
+  developerOnly?: boolean
 }
 
 export interface ModuleWithChildren {
@@ -23,6 +24,7 @@ export interface ModuleWithChildren {
   children: Module[]
   ticketScreenCode?: string
   ticketScreenCodes?: readonly string[]
+  developerOnly?: boolean
 }
 
 export type SidebarModule = Module | ModuleWithChildren
@@ -251,6 +253,12 @@ export const sidebarItems: SideBarItem[] = [
         icon: 'ScanEye',
         title: 'Visão Computacional',
         path: '/vision-ai',
+      },
+      {
+        icon: 'FileText',
+        title: 'Termo de Uso',
+        path: '/configuracoes/termo-de-uso',
+        developerOnly: true,
       },
     ],
   },
