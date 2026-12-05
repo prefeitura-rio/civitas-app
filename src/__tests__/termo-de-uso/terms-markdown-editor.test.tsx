@@ -1,0 +1,404 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import React from 'react'
+
+import { TermsMarkdownEditor } from '@/app/(app)/configuracoes/termo-de-uso/components/terms-markdown-editor'
+import { normalizeCanonicalMarkdown } from '@/lib/terms-of-use/canonical-markdown'
+
+const TOOLBAR_CONTROL_NAMES = [
+  'Seção (H2)',
+  'Subtítulo (H3)',
+  'Negrito',
+  'Itálico',
+  'Lista',
+  'Lista numerada',
+  'Tabela',
+  'Link',
+  'Desfazer',
+  'Refazer',
+]
+
+beforeAll(() => {
+  const emptyRectList = () =>
+    ({
+      length: 0,
+      item: () => null,
+      [Symbol.iterator]: function* () {},
+    }) as unknown as DOMRectList
+
+  const emptyRect = () =>
+    ({
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect
+
+  if (typeof Range !== 'undefined') {
+    if (!Range.prototype.getClientRects) {
+      Range.prototype.getClientRects = emptyRectList
+    }
+    if (!Range.prototype.getBoundingClientRect) {
+      Range.prototype.getBoundingClientRect = emptyRect
+    }
+  }
+
+  if (typeof Element !== 'undefined' && !Element.prototype.getClientRects) {
+    Element.prototype.getClientRects = emptyRectList
+  }
+
+  if (typeof document !== 'undefined' && !document.elementFromPoint) {
+    document.elementFromPoint = () => null
+  }
+})
+
+describe('TermsMarkdownEditor', () => {
+  it('renders accessible toolbar controls and live TOC section count without Tiptap duplicate warnings', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+
+    try {
+      const markdown = [
+        '## 1. Objeto',
+        'Primeiro parágrafo.',
+        '## 2. Disposições Gerais',
+        'Segundo parágrafo.',
+      ].join('\n\n')
+
+      render(<TermsMarkdownEditor value={markdown} onChange={jest.fn()} />)
+
+      const toolbar = screen.getByRole('toolbar', {
+        name: /ferramentas de formatação/i,
+      })
+      expect(toolbar).toBeInTheDocument()
+
+      for (const name of TOOLBAR_CONTROL_NAMES) {
+        expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      }
+
+      expect(screen.getByText('2 seções no Sumário')).toBeInTheDocument()
+
+      await waitFor(() => {
+        expect(document.querySelector('.ProseMirror')).toBeInTheDocument()
+      })
+
+      const tiptapWarnings = warnSpy.mock.calls.filter((args) =>
+        args.some(
+          (arg) =>
+            typeof arg === 'string' &&
+            (arg.includes('Duplicate extension') || arg.includes('deprecated')),
+        ),
+      )
+      expect(tiptapWarnings).toHaveLength(0)
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it('uses singular label when there is 1 section in the TOC', () => {
+    render(
+      <TermsMarkdownEditor
+        value={'## 1. Seção Única\n\nConteúdo.'}
+        onChange={jest.fn()}
+      />,
+    )
+
+    expect(screen.getByText('1 seção no Sumário')).toBeInTheDocument()
+  })
+
+  it('loads Markdown with H2, H3, bold, italic, lists, links, and GFM table without losing content', async () => {
+    const markdown = [
+      '## 1. Objeto',
+      '',
+      '### 1.1 Escopo de uso',
+      '',
+      'Texto com **negrito**, *itálico* e [Portal Oficial](/privacidade).',
+      '',
+      '- Item não ordenado',
+      '',
+      '1. Item numerado',
+      '',
+      '| Coluna A | Coluna B |',
+      '| --- | --- |',
+      '| Dado 1 | Dado 2 |',
+    ].join('\n')
+
+    const { container } = render(
+      <TermsMarkdownEditor value={markdown} onChange={jest.fn()} />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror h2')).toHaveTextContent(
+        '1. Objeto',
+      )
+    })
+
+    const editorRoot = container.querySelector('.ProseMirror') as HTMLElement
+    expect(editorRoot.querySelector('h3')).toHaveTextContent(
+      '1.1 Escopo de uso',
+    )
+    expect(editorRoot.querySelector('strong')).toHaveTextContent('negrito')
+    expect(editorRoot.querySelector('em')).toHaveTextContent('itálico')
+
+    const link = editorRoot.querySelector('a')
+    expect(link).toHaveTextContent('Portal Oficial')
+    expect(link).toHaveAttribute('href', '/privacidade')
+
+    expect(editorRoot.querySelector('ul li')).toHaveTextContent(
+      'Item não ordenado',
+    )
+    expect(editorRoot.querySelector('ol li')).toHaveTextContent('Item numerado')
+
+    const table = editorRoot.querySelector('table')
+    expect(table).toBeInTheDocument()
+    expect(table).toHaveTextContent('Coluna A')
+    expect(table).toHaveTextContent('Coluna B')
+    expect(table).toHaveTextContent('Dado 1')
+    expect(table).toHaveTextContent('Dado 2')
+  })
+
+  it('emits normalized canonical markdown via onChange and shows contextual table controls when inside a table', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor
+        value={'## 1. Introdução\n\nParágrafo inicial.'}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror')).toBeInTheDocument()
+    })
+
+    expect(
+      screen.queryByRole('button', { name: '+ Linha' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '+ Coluna' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Remover tabela' }),
+    ).not.toBeInTheDocument()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tabela' }))
+    })
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled()
+    })
+
+    const lastPayload = onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(lastPayload).toBe(normalizeCanonicalMarkdown(lastPayload))
+    expect(lastPayload).toContain('|')
+    expect(lastPayload).toContain('---')
+
+    expect(screen.getByRole('button', { name: '+ Linha' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Coluna' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Remover tabela' }),
+    ).toBeInTheDocument()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '+ Linha' }))
+    })
+    const rowsAfterAdd = container.querySelectorAll('.ProseMirror table tr')
+    expect(rowsAfterAdd.length).toBe(4)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '+ Coluna' }))
+    })
+    const headersAfterAdd = container.querySelectorAll('.ProseMirror table th')
+    expect(headersAfterAdd.length).toBe(4)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remover tabela' }))
+    })
+    expect(container.querySelector('.ProseMirror table')).toBeNull()
+  })
+
+  it('rejects unsafe URLs like javascript:, data:, and /\\ when inserting links and accepts safe URLs', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor value={'Texto base'} onChange={onChange} />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror')).toBeInTheDocument()
+    })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Link' }))
+    })
+
+    const urlInput = await screen.findByLabelText(/url do link/i)
+
+    for (const unsafeUrl of [
+      'javascript:alert(1)',
+      'data:text/html,<script>1</script>',
+      '/\\evil.example',
+    ]) {
+      fireEvent.change(urlInput, { target: { value: unsafeUrl } })
+      fireEvent.click(screen.getByRole('button', { name: /aplicar link/i }))
+
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(
+        container.querySelector('.ProseMirror a[href^="javascript:"]'),
+      ).toBeNull()
+      expect(
+        container.querySelector('.ProseMirror a[href^="data:"]'),
+      ).toBeNull()
+    }
+
+    expect(onChange).not.toHaveBeenCalled()
+
+    fireEvent.change(urlInput, {
+      target: { value: 'https://prefeitura.rio/civitas' },
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /aplicar link/i }))
+    })
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled()
+    })
+
+    const emitted = onChange.mock.calls[onChange.mock.calls.length - 1][0]
+    expect(emitted).toContain('https://prefeitura.rio/civitas')
+    expect(
+      container.querySelector(
+        '.ProseMirror a[href="https://prefeitura.rio/civitas"]',
+      ),
+    ).toBeInTheDocument()
+
+    // Reopen Link popover while cursor is on the inserted link and remove it
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Link' }))
+    })
+
+    const removeLinkBtn = await screen.findByRole('button', {
+      name: /remover link/i,
+    })
+    await act(async () => {
+      fireEvent.click(removeLinkBtn)
+    })
+
+    await waitFor(() => {
+      expect(
+        container.querySelector(
+          '.ProseMirror a[href="https://prefeitura.rio/civitas"]',
+        ),
+      ).toBeNull()
+    })
+  })
+
+  it('toggles H2 heading, updates live TOC counter, and supports undo/redo', async () => {
+    const onChange = jest.fn()
+    const { container } = render(
+      <TermsMarkdownEditor value={'Parágrafo simples'} onChange={onChange} />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror')).toBeInTheDocument()
+    })
+
+    expect(screen.getByText('0 seções no Sumário')).toBeInTheDocument()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Seção (H2)' }))
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('1 seção no Sumário')).toBeInTheDocument()
+    })
+    expect(container.querySelector('.ProseMirror h2')).toHaveTextContent(
+      'Parágrafo simples',
+    )
+
+    const undoButton = screen.getByRole('button', { name: 'Desfazer' })
+    expect(undoButton).not.toBeDisabled()
+
+    await act(async () => {
+      fireEvent.click(undoButton)
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('0 seções no Sumário')).toBeInTheDocument()
+    })
+
+    const redoButton = screen.getByRole('button', { name: 'Refazer' })
+    expect(redoButton).not.toBeDisabled()
+
+    await act(async () => {
+      fireEvent.click(redoButton)
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('1 seção no Sumário')).toBeInTheDocument()
+    })
+  })
+
+  it('syncs external value changes without triggering an infinite onUpdate loop', async () => {
+    const onChange = jest.fn()
+    const { container, rerender } = render(
+      <TermsMarkdownEditor
+        value={'## Versão 1\n\nConteúdo antigo.'}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror h2')).toHaveTextContent(
+        'Versão 1',
+      )
+    })
+
+    expect(onChange).not.toHaveBeenCalled()
+
+    rerender(
+      <TermsMarkdownEditor
+        value={'## Versão 2\n\n### Novo Subtítulo\n\nConteúdo clonado.'}
+        onChange={onChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror h2')).toHaveTextContent(
+        'Versão 2',
+      )
+    })
+
+    expect(container.querySelector('.ProseMirror h3')).toHaveTextContent(
+      'Novo Subtítulo',
+    )
+    expect(container.querySelector('.ProseMirror')).toHaveTextContent(
+      'Conteúdo clonado.',
+    )
+    expect(screen.getByText('1 seção no Sumário')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('disables toolbar controls and editor editability when disabled is true', async () => {
+    const { container } = render(
+      <TermsMarkdownEditor
+        value={'## 1. Objeto\n\nTexto bloqueado.'}
+        onChange={jest.fn()}
+        disabled
+      />,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('.ProseMirror')).toHaveAttribute(
+        'contenteditable',
+        'false',
+      )
+    })
+
+    for (const name of TOOLBAR_CONTROL_NAMES) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+  })
+})
