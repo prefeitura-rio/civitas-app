@@ -8,6 +8,10 @@ import type {
   TermsVersionSummary,
 } from './types'
 
+function versionPath(id: string, suffix = ''): string {
+  return `/terms-of-use/versions/${encodeURIComponent(id)}${suffix}`
+}
+
 function normalizeDraftPayload(
   payload: TermsVersionPayload,
 ): TermsVersionPayload {
@@ -25,9 +29,7 @@ export async function listTermsVersions(): Promise<TermsVersionSummary[]> {
 }
 
 export async function getTermsVersion(id: string): Promise<TermsVersionDetail> {
-  const response = await api.get<TermsVersionDetail>(
-    `/terms-of-use/versions/${id}`,
-  )
+  const response = await api.get<TermsVersionDetail>(versionPath(id))
   return response.data
 }
 
@@ -46,21 +48,21 @@ export async function updateTermsDraft(
   payload: TermsVersionPayload,
 ): Promise<TermsVersionDetail> {
   const response = await api.put<TermsVersionDetail>(
-    `/terms-of-use/versions/${id}`,
+    versionPath(id),
     normalizeDraftPayload(payload),
   )
   return response.data
 }
 
 export async function deleteTermsDraft(id: string): Promise<void> {
-  await api.delete(`/terms-of-use/versions/${id}`)
+  await api.delete(versionPath(id))
 }
 
 export async function publishTermsVersion(
   id: string,
 ): Promise<TermsVersionDetail> {
   const response = await api.post<TermsVersionDetail>(
-    `/terms-of-use/versions/${id}/publish`,
+    versionPath(id, '/publish'),
   )
   return response.data
 }
@@ -69,7 +71,7 @@ export async function deactivateTermsVersion(
   id: string,
 ): Promise<TermsVersionDetail> {
   const response = await api.post<TermsVersionDetail>(
-    `/terms-of-use/versions/${id}/deactivate`,
+    versionPath(id, '/deactivate'),
   )
   return response.data
 }

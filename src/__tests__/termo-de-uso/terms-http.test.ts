@@ -277,6 +277,48 @@ describe('terms-of-use HTTP client (BFF)', () => {
     )
     expect(result).toEqual(inactive)
   })
+
+  it('percent-encodes special characters in id across all dynamic URL functions', async () => {
+    const maliciousId = '../admin/users?role=dev#frag'
+    const encodedId = encodeURIComponent(maliciousId)
+    const draftPayload: TermsVersionPayload = {
+      version: '1.2',
+      title: 'Termo',
+      effective_label: 'Janeiro/2027',
+      content_markdown: '## 1. Objeto',
+    }
+
+    mockedApi.get.mockResolvedValue({ data: sampleDetail })
+    mockedApi.put.mockResolvedValue({ data: sampleDetail })
+    mockedApi.delete.mockResolvedValue({ data: undefined })
+    mockedApi.post.mockResolvedValue({ data: sampleDetail })
+
+    await getTermsVersion(maliciousId)
+    expect(mockedApi.get).toHaveBeenCalledWith(
+      `/terms-of-use/versions/${encodedId}`,
+    )
+
+    await updateTermsDraft(maliciousId, draftPayload)
+    expect(mockedApi.put).toHaveBeenCalledWith(
+      `/terms-of-use/versions/${encodedId}`,
+      draftPayload,
+    )
+
+    await deleteTermsDraft(maliciousId)
+    expect(mockedApi.delete).toHaveBeenCalledWith(
+      `/terms-of-use/versions/${encodedId}`,
+    )
+
+    await publishTermsVersion(maliciousId)
+    expect(mockedApi.post).toHaveBeenCalledWith(
+      `/terms-of-use/versions/${encodedId}/publish`,
+    )
+
+    await deactivateTermsVersion(maliciousId)
+    expect(mockedApi.post).toHaveBeenCalledWith(
+      `/terms-of-use/versions/${encodedId}/deactivate`,
+    )
+  })
 })
 
 describe('useTermsVersions TanStack Query hooks', () => {
