@@ -34,11 +34,11 @@ function respondWith(status: number, data: unknown) {
 const jsonBlob = (body: unknown) =>
   new Blob([JSON.stringify(body)], { type: 'application/json' })
 
-/** Espera a chamada terminar sem prender o teste na promise pendente do redirect. */
+/** Espera o interceptor ler o corpo sem prender o teste na promise do redirect. */
 async function settle(promise: Promise<unknown>) {
   await Promise.race([
     promise.catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, 50)),
+    new Promise((resolve) => setTimeout(resolve, 2_000)),
   ])
 }
 

@@ -16,6 +16,7 @@ import {
   parseTicketModulePermissionsCookie,
   TICKET_MODULE_PERMISSIONS_COOKIE,
 } from '@/http/tickets/ticket-module-permissions-me'
+import { fetchCurrentTerms, TermsStatusError } from '@/lib/terms-of-use'
 
 import { ImpersonationShell } from './components/impersonation/impersonation-shell'
 import { Sidebar } from './components/sidebar'
@@ -36,6 +37,23 @@ export default async function AppLayout({
     redirect('/auth/sign-in')
   }
 
+  let terms = null
+  try {
+    terms = await fetchCurrentTerms(
+      result.session.accessToken,
+      result.session.sessionId,
+    )
+  } catch (error) {
+    if (error instanceof TermsStatusError && error.status === 401) {
+      redirect('/auth/sign-in')
+    }
+    redirect('/termo-de-uso')
+  }
+
+  if (terms && !terms.accepted) {
+    redirect('/termo-de-uso')
+  }
+
   const ticketPermissionsFromCookie = parseTicketModulePermissionsCookie(
     cookies().get(TICKET_MODULE_PERMISSIONS_COOKIE)?.value,
   )
@@ -50,6 +68,7 @@ export default async function AppLayout({
                 <SessionActivityTracker />
                 <Sidebar
                   initialTicketModulePermissions={ticketPermissionsFromCookie}
+                  hasActiveTerms={terms !== null}
                 />
                 <ImpersonationShell>{children}</ImpersonationShell>
               </div>

@@ -3,6 +3,7 @@
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 
+import { persistTicketModulePermissions } from '@/auth/persist-ticket-permissions'
 import {
   buildSessionFromTokenResponse,
   serializeAccessToken,
@@ -10,14 +11,11 @@ import {
 } from '@/auth/session'
 import { config, getServerConfig } from '@/config'
 import {
-  TICKET_MODULE_PERMISSIONS_COOKIE,
-  TICKET_MODULE_PERMISSIONS_PATH,
-} from '@/http/tickets/ticket-module-permissions-me'
-import {
   isUserDeactivated,
   readResponseErrorCode,
   USER_DEACTIVATED_MESSAGE,
 } from '@/lib/auth-session-end'
+import { fetchCurrentTerms, TermsStatusError } from '@/lib/terms-of-use'
 import { genericErrorMessage } from '@/utils/error-handlers'
 
 const signInSchema = z.object({
@@ -94,26 +92,28 @@ export async function signInAction(data: FormData) {
       accessTokenCookie.options,
     )
 
+    let redirectTo = '/'
     try {
-      const permRes = await fetch(
-        `${config.apiUrl}${TICKET_MODULE_PERMISSIONS_PATH}`,
-        {
-          headers: {
-            Authorization: `Bearer ${tokens.access_token}`,
-            'X-Civitas-Session-Id': tokens.session_id,
-          },
-        },
+      const terms = await fetchCurrentTerms(
+        tokens.access_token,
+        tokens.session_id,
       )
-      if (permRes.ok) {
-        const body = await permRes.text()
-        cookies().set(TICKET_MODULE_PERMISSIONS_COOKIE, body, {
-          path: '/',
-          maxAge: tokens.expires_in,
-        })
+      if (terms && !terms.accepted) {
+        redirectTo = '/termo-de-uso'
+      } else {
+        await persistTicketModulePermissions(
+          tokens.access_token,
+          tokens.session_id,
+          tokens.expires_in,
+        )
       }
-    } catch {
-      // Keep login successful even if permissions endpoint fails.
+    } catch (error) {
+      if (!(error instanceof TermsStatusError) || error.status !== 404) {
+        redirectTo = '/termo-de-uso'
+      }
     }
+
+    return { success: true, message: null, errors: null, redirectTo }
   } catch (err) {
     console.error(err)
 
@@ -123,6 +123,4 @@ export async function signInAction(data: FormData) {
       errors: null,
     }
   }
-
-  return { success: true, message: null, errors: null }
 }

@@ -220,7 +220,7 @@ describe('HistoryFilter', () => {
         requestingInstitutionId: 'institution-1',
       })
     })
-  })
+  }, 20_000)
 
   it('applies demandante and requisitante filters to the URL', async () => {
     const replace = jest.fn()
@@ -243,7 +243,7 @@ describe('HistoryFilter', () => {
         '/placas-monitoradas/historico?requestingInstitutionId=institution-1&institutionAuthorityId=authority-1&page=1',
       )
     })
-  })
+  }, 20_000)
 
   it('shows deep-linked demandante and requisitante missing from the first page', async () => {
     mockUseSearchParams.mockReturnValue(

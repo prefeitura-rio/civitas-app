@@ -5,14 +5,58 @@ const createJestConfig = nextJest({
   dir: './',
 })
 
+const transpiledEsmPackages = [
+  '@mapbox',
+  '@deck\\.gl',
+  '@loaders\\.gl',
+  '@luma\\.gl',
+  'deck\\.gl',
+  'mapbox-gl',
+  'react-markdown',
+  'remark-.*',
+  'unified',
+  'micromark.*',
+  'mdast-.*',
+  'hast-.*',
+  'unist-.*',
+  'vfile.*',
+  'bail',
+  'trough',
+  'devlop',
+  'property-information',
+  'space-separated-tokens',
+  'comma-separated-tokens',
+  'html-url-attributes',
+  'decode-named-character-reference',
+  'character-entities.*',
+  'character-reference-invalid',
+  'zwitch',
+  'longest-streak',
+  'ccount',
+  'escape-string-regexp',
+  'markdown-table',
+  'trim-lines',
+  '@ungap/structured-clone',
+  'estree-util-is-identifier-name',
+  'is-alphabetical',
+  'is-alphanumerical',
+  'is-decimal',
+  'is-hexadecimal',
+  'is-plain-obj',
+  'parse-entities',
+  'stringify-entities',
+]
+
+const transpilePattern = transpiledEsmPackages.join('|')
+const transpilePnpmPattern = transpiledEsmPackages
+  .map((pkg) => pkg.replace(/\//g, '\\+'))
+  .join('|')
+
 // Add any custom config to be passed to Jest
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'jsdom',
   testPathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/node_modules/', '<rootDir>/e2e/'],
-  transformIgnorePatterns: [
-    'node_modules/(?!(@mapbox|@deck\\.gl|@loaders\\.gl|@luma\\.gl|deck\\.gl|mapbox-gl)/)',
-  ],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@mapbox/tiny-sdf$': '<rootDir>/src/__mocks__/@mapbox/tiny-sdf.js',
@@ -43,5 +87,16 @@ const customJestConfig = {
   },
 }
 
-// createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async
-module.exports = createJestConfig(customJestConfig)
+const nextJestConfig = createJestConfig(customJestConfig)
+
+// createJestConfig prepends '/node_modules/' to transformIgnorePatterns, so override it
+// on the resolved config to allow transforming ESM dependencies (e.g. react-markdown).
+module.exports = async () => {
+  const resolvedConfig = await nextJestConfig()
+  resolvedConfig.transformIgnorePatterns = [
+    '^.+\\.module\\.(css|sass|scss)$',
+    `node_modules/(?!\\.pnpm)(?!(${transpilePattern})/)`,
+    `node_modules/\\.pnpm/(?!(${transpilePnpmPattern})(@|\\+|/))`,
+  ]
+  return resolvedConfig
+}
