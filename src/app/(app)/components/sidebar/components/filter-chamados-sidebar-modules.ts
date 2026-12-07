@@ -8,10 +8,15 @@ import type { Module, ModuleWithChildren, SidebarModule } from './constants'
 import { isModuleWithChildren } from './constants'
 
 function moduleTicketScreenVisible(
-  mod: Pick<Module, 'ticketScreenCode' | 'ticketScreenCodes'>,
+  mod: Pick<Module, 'ticketScreenCode' | 'ticketScreenCodes' | 'developerOnly'>,
   permissions: TicketModulePermissionsMeOut | undefined,
   permissionsResolved: boolean,
 ): boolean {
+  if (mod.developerOnly) {
+    if (!permissionsResolved || permissions?.role !== 'Desenvolvedor') {
+      return false
+    }
+  }
   if (mod.ticketScreenCodes?.length) {
     if (!permissionsResolved) return false
     return canViewAnyTicketScreen(permissions, mod.ticketScreenCodes)
@@ -40,20 +45,28 @@ export function filterChamadosSidebarModules(
     .map((m) => {
       if (isModuleWithChildren(m)) {
         const mw = m as ModuleWithChildren
-        const filteredChildren = mw.children.filter((child) =>
-          childVisible(child, permissions, permissionsResolved),
-        )
-        if (mw.ticketScreenCode || mw.ticketScreenCodes?.length) {
+        if (
+          mw.developerOnly ||
+          mw.ticketScreenCode ||
+          mw.ticketScreenCodes?.length
+        ) {
           if (
             !moduleTicketScreenVisible(mw, permissions, permissionsResolved)
           ) {
             return null
           }
         }
+        const filteredChildren = mw.children.filter((child) =>
+          childVisible(child, permissions, permissionsResolved),
+        )
         return { ...mw, children: filteredChildren } as ModuleWithChildren
       }
       const mod = m as Module
-      if (mod.ticketScreenCode || mod.ticketScreenCodes?.length) {
+      if (
+        mod.developerOnly ||
+        mod.ticketScreenCode ||
+        mod.ticketScreenCodes?.length
+      ) {
         if (!moduleTicketScreenVisible(mod, permissions, permissionsResolved)) {
           return null
         }
