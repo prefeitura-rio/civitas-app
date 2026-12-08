@@ -29,7 +29,7 @@ export interface UseCamera extends OriginFilter<Camera> {
   data: Camera[]
   failed: boolean
   layer: IconLayer<Camera, object>
-  highlightLayer: ScatterplotLayer<[number, number]> | null
+  highlightLayer: ScatterplotLayer<Camera> | null
   isLoading: boolean
   isVisible: boolean
   setIsVisible: Dispatch<SetStateAction<boolean>>
@@ -119,23 +119,23 @@ export function useCamera(): UseCamera {
     ],
   )
 
-  const selectedPosition = useMemo<[number, number] | null>(() => {
+  const inspectedCamera = useMemo(() => {
     if (!selectedObject) return null
     const matching = (data ?? EMPTY_CAMERAS).find(
       (item) => item.code === selectedObject.code,
     )
-    const target = matching ?? selectedObject
-    return offsets.get(target) ?? [target.longitude, target.latitude]
-  }, [data, offsets, selectedObject])
+    return matching ?? selectedObject
+  }, [data, selectedObject])
 
   const highlightLayer = useMemo(
     () =>
       createRightClickRingLayer(
         `${POINT_LAYER_IDS.cameras}-right-click-highlight`,
-        selectedPosition,
+        inspectedCamera,
+        (point) => offsets.get(point) ?? [point.longitude, point.latitude],
         isVisible,
       ),
-    [selectedPosition, isVisible],
+    [inspectedCamera, offsets, isVisible],
   )
 
   return {

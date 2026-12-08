@@ -45,7 +45,6 @@ interface SearchBoxProps {
   cameras?: Camera[]
   visibleRadars?: CollectionPoint[]
   visibleCameras?: Camera[]
-  setEquipmentHighlight?: (marker: AddressMarker | null) => void
 }
 
 export function SearchBox({
@@ -58,7 +57,6 @@ export function SearchBox({
   cameras,
   visibleRadars,
   visibleCameras,
-  setEquipmentHighlight,
   placeHolder = 'Pesquise um endereço, equipamento ou coordenadas',
 }: SearchBoxProps) {
   const [suggestions, setSuggestions] = useState<Feature[]>([])
@@ -72,9 +70,6 @@ export function SearchBox({
 
   const address = watch('address')
   const debouncedAddress = useDebounce(address, 400)
-  useEffect(() => {
-    setEquipmentHighlight?.(null)
-  }, [visibleRadars, visibleCameras, setEquipmentHighlight])
   const equipmentSuggestions = useMemo(() => {
     const normalize = (code: string) =>
       code
@@ -238,7 +233,6 @@ export function SearchBox({
               onClick={() => {
                 reset()
                 setIsVisible(false)
-                setEquipmentHighlight?.(null)
               }}
             >
               <X className="h-4 w-4" />
@@ -271,10 +265,6 @@ export function SearchBox({
                     })
                     setAddressMarker(null)
                     setIsVisible(false)
-                    setEquipmentHighlight?.({
-                      longitude: equipment.position[0],
-                      latitude: equipment.position[1],
-                    })
                     setOpenSuggestions(false)
                   }}
                 >
@@ -307,7 +297,6 @@ export function SearchBox({
                   key={index}
                   className="rounded-lg p-2 hover:cursor-default hover:bg-accent"
                   onMouseDown={() => {
-                    setEquipmentHighlight?.(null)
                     setValue('address', item.properties?.full_address)
                     setViewport({
                       zoom: 14.15,

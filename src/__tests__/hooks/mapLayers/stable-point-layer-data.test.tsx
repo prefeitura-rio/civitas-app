@@ -1,4 +1,4 @@
-import { type PickingInfo } from '@deck.gl/core'
+import { type LayersList, type PickingInfo } from '@deck.gl/core'
 import { act, renderHook } from '@testing-library/react'
 import { useMemo } from 'react'
 
@@ -44,7 +44,10 @@ jest.mock('@/http/cameras-cor/get-cameras-cor', () => ({
 }))
 jest.mock('@/stores/use-map-store', () => ({
   useMapStore: (selector: (state: unknown) => unknown) =>
-    selector({ setMultipleSelectedRadars: jest.fn() }),
+    selector({
+      setMultipleSelectedRadars: jest.fn(),
+      radarInfoMode: mockRadarInfoMode,
+    }),
 }))
 
 const radar: CollectionPoint = {
@@ -70,13 +73,24 @@ const camera: Camera = {
 }
 let mockRadars: CollectionPoint[]
 let mockCameras: Camera[]
+let mockRadarInfoMode: CollectionPoint | null
 const viewport = { longitude: -43.2, latitude: -22.9, zoom: 12 }
 const size = { width: 1000, height: 600 }
 const setViewport = jest.fn()
 
-function usePointLayers(selected: string[]) {
+function getRenderedLayer(layers: LayersList, id: string) {
+  const found = layers.find(
+    (candidate) =>
+      candidate && !Array.isArray(candidate) && candidate.id === id,
+  )
+  if (!found || Array.isArray(found)) throw new Error(`Missing layer ${id}`)
+  return found
+}
+
+function usePointLayers(selected: string[], zoom = viewport.zoom) {
   const radars = useRadarLayer(selected)
   const cameras = useCamera()
+  const currentViewport = useMemo(() => ({ ...viewport, zoom }), [zoom])
   const radarSources = useMemo(
     () => createCollectionPointSources(radars.visibleData),
     [radars.visibleData],
@@ -99,9 +113,14 @@ function usePointLayers(selected: string[]) {
     [radarSources, cameraSources, radars.isVisible, cameras.isVisible],
   )
   const clustered = useClusteredMapLayers(
-    [radars.layer, cameras.layer],
+    [
+      radars.highlightLayer,
+      radars.layer,
+      cameras.highlightLayer,
+      cameras.layer,
+    ],
     sources,
-    viewport,
+    currentViewport,
     size,
     setViewport,
   )
@@ -113,6 +132,72 @@ describe('point source stability through visual interactions', () => {
     jest.clearAllMocks()
     mockRadars = [radar, { ...radar, cetRioCode: 'LPR-2', company: 'CIVITAS' }]
     mockCameras = [camera, { ...camera, code: 'CAM-2', sistemaOrigem: 'DC3' }]
+    mockRadarInfoMode = null
+  })
+
+  it('keeps inspection open while rings follow the selected equipment through zoom and origin filters', () => {
+    mockRadars = [
+      ...mockRadars,
+      { ...radar, cetRioCode: 'LPR-3', longitude: -43.17 },
+    ]
+    mockCameras = [
+      ...mockCameras,
+      { ...camera, code: 'CAM-3', longitude: -43.17 },
+    ]
+    // Cards can hold copies; the ring must resolve the current source object.
+    mockRadarInfoMode = { ...mockRadars[1] }
+    const selectedCamera = { ...mockCameras[1] }
+    const { result, rerender } = renderHook(
+      ({ zoom }) => usePointLayers([], zoom),
+      { initialProps: { zoom: 17 } },
+    )
+    act(() => result.current.cameras.handleSelectObject(selectedCamera))
+
+    const renderedData = (id: string) =>
+      getRenderedLayer(result.current.clustered.layers, id).props.data
+    const assertInspectionOpen = () => {
+      expect(mockRadarInfoMode?.cetRioCode).toBe('LPR-2')
+      expect(result.current.cameras.selectedObject).toBe(selectedCamera)
+    }
+    const radarRingId = 'radars-right-click-highlight'
+    const cameraRingId = 'cameras-right-click-highlight'
+    expect(renderedData(radarRingId)).toEqual([mockRadars[1]])
+    expect(renderedData(cameraRingId)).toEqual([mockCameras[1]])
+    const ringPosition = result.current.cameras.highlightLayer!.props
+      .getPosition as unknown as (point: Camera) => number[]
+    const iconPosition = result.current.cameras.layer.props
+      .getPosition as unknown as (point: Camera) => number[]
+    expect(ringPosition(mockCameras[1])).toEqual(iconPosition(mockCameras[1]))
+
+    rerender({ zoom: 12 })
+    expect(renderedData('radars')).toEqual([mockRadars[2]])
+    expect(renderedData('cameras')).toEqual([mockCameras[2]])
+    expect(renderedData(radarRingId)).toEqual([])
+    expect(renderedData(cameraRingId)).toEqual([])
+    assertInspectionOpen()
+
+    rerender({ zoom: 17 })
+    expect(renderedData(radarRingId)).toEqual([mockRadars[1]])
+    expect(renderedData(cameraRingId)).toEqual([mockCameras[1]])
+    assertInspectionOpen()
+
+    act(() => {
+      result.current.radars.toggleOrigin('CIVITAS')
+      result.current.cameras.toggleOrigin('DC3')
+    })
+    expect(renderedData('radars')).toEqual([mockRadars[0]])
+    expect(renderedData('cameras')).toEqual([mockCameras[0]])
+    expect(renderedData(radarRingId)).toEqual([])
+    expect(renderedData(cameraRingId)).toEqual([])
+    assertInspectionOpen()
+
+    act(() => {
+      result.current.radars.toggleOrigin('CIVITAS')
+      result.current.cameras.toggleOrigin('DC3')
+    })
+    expect(renderedData(radarRingId)).toEqual([mockRadars[1]])
+    expect(renderedData(cameraRingId)).toEqual([mockCameras[1]])
+    assertInspectionOpen()
   })
 
   it('separates overlapping camera icons without changing their coordinates or selection', () => {

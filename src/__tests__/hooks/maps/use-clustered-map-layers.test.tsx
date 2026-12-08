@@ -11,6 +11,7 @@ import { useClusteredMapLayers } from '@/hooks/maps/use-clustered-map-layers'
 import type { ClusterFeature } from '@/utils/point-clustering'
 import { createPointClusterIndex } from '@/utils/point-clustering'
 import {
+  createRightClickRingLayer,
   getPointClusterLayerPrefix,
   POINT_CLUSTER_GROUPS,
   POINT_LAYER_IDS,
@@ -228,6 +229,66 @@ describe('useClusteredMapLayers with explicit sources', () => {
     expect(Array.from(points as Iterable<unknown>)[0]).toBe(records[0])
     expect(findLayer(result.current.layers, trip.id)).toBe(trip)
   })
+
+  it.each([POINT_LAYER_IDS.radars, POINT_LAYER_IDS.cameras])(
+    'hides the %s ring when its equipment clusters while another icon stays visible',
+    (layerId) => {
+      const isolated = {
+        uid: 'ISOLATED',
+        coords: [-43.17, -22.9] as [number, number],
+        provider: 'CIVITAS',
+      }
+      const allPoints = [...records, isolated]
+      const prepared = {
+        ...preparePointSource(layerId, allPoints, adapter),
+        visible: true,
+      }
+      const sources = [prepared]
+      const ringId = `${layerId}-right-click-highlight`
+      const ring = createRightClickRingLayer(
+        ringId,
+        records[1],
+        adapter.getCoordinates,
+      )!
+      const baseLayers = [ring, layer(layerId)]
+      const { result, rerender } = renderHook(
+        ({ zoom, clusterEnabled }) =>
+          useClusteredMapLayers(
+            baseLayers,
+            sources,
+            { ...viewport, zoom },
+            size,
+            setViewport,
+            clusterEnabled,
+          ),
+        { initialProps: { zoom: 17, clusterEnabled: true } },
+      )
+      const ringData = () => findLayer(result.current.layers, ringId).props.data
+
+      expect(ringData()).toEqual([records[1]])
+
+      rerender({ zoom: 12, clusterEnabled: true })
+      expect(findLayer(result.current.layers, layerId).props.data).toEqual([
+        isolated,
+      ])
+      expect(ringData()).toEqual([])
+      // The inspected equipment remains selected in the original layer.
+      expect(ring.props.data).toEqual([records[1]])
+
+      rerender({ zoom: 17, clusterEnabled: true })
+      expect(ringData()).toEqual([records[1]])
+      expect(createPointClusterIndex).toHaveBeenCalledTimes(1)
+
+      rerender({ zoom: 12, clusterEnabled: false })
+      expect(findLayer(result.current.layers, layerId).props.data).toEqual(
+        allPoints,
+      )
+      expect(ringData()).toEqual([records[1]])
+
+      rerender({ zoom: 12, clusterEnabled: true })
+      expect(ringData()).toEqual([])
+    },
+  )
 
   it('prepares no additional indexes when only layer presentation changes', () => {
     const prepared = source()

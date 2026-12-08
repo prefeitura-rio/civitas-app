@@ -39,7 +39,6 @@ describe('SearchBox', () => {
   const mockSetAddressMarker = jest.fn()
   const mockSetIsVisible = jest.fn()
   const mockSetViewport = jest.fn()
-  const mockSetEquipmentHighlight = jest.fn()
   const defaultPlaceholder = 'Pesquise um endereço, equipamento ou coordenadas'
 
   beforeEach(() => {
@@ -155,7 +154,7 @@ describe('SearchBox', () => {
     }
   })
 
-  it('removes filtered equipment from suggestions and clears its circle', () => {
+  it('removes filtered equipment from suggestions', () => {
     const hidden = { ...equipment, company: 'CIVITAS' }
     const radars = [equipment, hidden]
     const props = {
@@ -163,7 +162,6 @@ describe('SearchBox', () => {
       setAddressMarker: mockSetAddressMarker,
       setIsVisible: mockSetIsVisible,
       setViewport: mockSetViewport,
-      setEquipmentHighlight: mockSetEquipmentHighlight,
       radars,
       visibleCameras: [],
     }
@@ -175,13 +173,11 @@ describe('SearchBox', () => {
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: '2573' } })
     expect(screen.getByText('Equipamentos (2)')).toBeVisible()
-    mockSetEquipmentHighlight.mockClear()
     rerender(<SearchBox {...props} visibleRadars={[equipment]} />)
     expect(screen.getByText('Equipamentos (1)')).toBeVisible()
     expect(
       screen.queryByRole('button', { name: /CIVITAS/ }),
     ).not.toBeInTheDocument()
-    expect(mockSetEquipmentHighlight).toHaveBeenCalledWith(null)
     rerender(<SearchBox {...props} visibleRadars={[]} />)
     expect(
       screen.queryByRole('group', { name: 'Equipamentos encontrados' }),
@@ -206,7 +202,6 @@ describe('SearchBox', () => {
           setViewport={mockSetViewport}
           radars={radars}
           onSubmit={onSubmit}
-          setEquipmentHighlight={mockSetEquipmentHighlight}
         />,
         { wrapper: createWrapper },
       )
@@ -229,10 +224,6 @@ describe('SearchBox', () => {
       expect(mockSetAddressMarker).toHaveBeenCalledWith(null)
       expect(mockSetAddressMarker).toHaveBeenCalledTimes(1)
       expect(mockSetIsVisible).toHaveBeenCalledWith(false)
-      expect(mockSetEquipmentHighlight).toHaveBeenCalledWith({
-        longitude: radars[count - 1].longitude,
-        latitude: radars[count - 1].latitude,
-      })
       fireEvent.change(input, { target: { value: '2573' } })
       expect(screen.getByText(`Equipamentos (${count})`)).toBeVisible()
     },
@@ -336,7 +327,6 @@ describe('SearchBox', () => {
         setViewport={mockSetViewport}
         radars={[equipment]}
         cameras={[camera]}
-        setEquipmentHighlight={mockSetEquipmentHighlight}
       />,
       { wrapper: createWrapper },
     )
@@ -353,10 +343,6 @@ describe('SearchBox', () => {
       latitude: camera.latitude,
     })
     expect(mockSetAddressMarker).toHaveBeenCalledWith(null)
-    expect(mockSetEquipmentHighlight).toHaveBeenCalledWith({
-      longitude: camera.longitude,
-      latitude: camera.latitude,
-    })
   })
 
   it.each(['-22.808889, -43.413889', '-22.883, -43.103'])(
@@ -419,7 +405,7 @@ describe('SearchBox', () => {
     )
   })
 
-  it('places a pin for coordinates and clears the equipment circle', async () => {
+  it('places a pin for coordinates', async () => {
     jest.mocked(getReversePlaces).mockResolvedValue({
       type: 'FeatureCollection',
       features: mockSuggestions,
@@ -430,7 +416,6 @@ describe('SearchBox', () => {
         setAddressMarker={mockSetAddressMarker}
         setIsVisible={mockSetIsVisible}
         setViewport={mockSetViewport}
-        setEquipmentHighlight={mockSetEquipmentHighlight}
       />,
       { wrapper: createWrapper },
     )
@@ -445,7 +430,6 @@ describe('SearchBox', () => {
       latitude: -22.9068,
     })
     expect(mockSetIsVisible).toHaveBeenCalledWith(true)
-    expect(mockSetEquipmentHighlight).toHaveBeenCalledWith(null)
   })
 
   it('should render search input with placeholder', () => {

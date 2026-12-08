@@ -26,7 +26,7 @@ const getRadarOrigin = (point: CollectionPoint) =>
 export interface UseRadarLayer extends OriginFilter<CollectionPoint> {
   data: CollectionPoint[] | undefined
   layer: IconLayer<CollectionPoint>
-  highlightLayer: ScatterplotLayer<[number, number]> | null
+  highlightLayer: ScatterplotLayer<CollectionPoint> | null
   hoveredObject: PickingInfo<CollectionPoint> | null
   setHoveredObject: (value: PickingInfo<CollectionPoint> | null) => void
   isVisible: boolean
@@ -177,23 +177,23 @@ export function useRadarLayer(
     ],
   )
 
-  const infoPosition = useMemo<[number, number] | null>(() => {
+  const inspectedRadar = useMemo(() => {
     if (!radarInfoMode) return null
     const matching = data?.find(
       (item) => item.cetRioCode === radarInfoMode.cetRioCode,
     )
-    const target = matching ?? radarInfoMode
-    return offsets.get(target) ?? [target.longitude, target.latitude]
-  }, [data, offsets, radarInfoMode])
+    return matching ?? radarInfoMode
+  }, [data, radarInfoMode])
 
   const highlightLayer = useMemo(
     () =>
       createRightClickRingLayer(
         `${POINT_LAYER_IDS.radars}-right-click-highlight`,
-        infoPosition,
+        inspectedRadar,
+        (point) => offsets.get(point) ?? [point.longitude, point.latitude],
         isVisible,
       ),
-    [infoPosition, isVisible],
+    [inspectedRadar, offsets, isVisible],
   )
 
   return {
