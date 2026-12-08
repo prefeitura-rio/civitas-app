@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import withMDX from '@next/mdx'
 import remarkGfm from 'remark-gfm'
 
+import { applyVolatileCssModuleNames } from './volatile-css-modules.mjs'
+
 const appDir = dirname(fileURLToPath(import.meta.url))
 
 /** @type {import('next').NextConfig} */
@@ -18,7 +20,18 @@ const nextConfig = {
   // Reduce bundle size
   compress: true,
   poweredByHeader: false,
-  webpack: (config) => {
+  webpack: (config, { buildId, dev }) => {
+    if (!dev) {
+      applyVolatileCssModuleNames(config, buildId)
+      // O cache persistente do webpack não considera funções nas opções do
+      // loader; sem isso, um `.next/cache` reaproveitado repetiria os nomes.
+      if (config.cache && typeof config.cache === 'object') {
+        config.cache.version = [config.cache.version, buildId]
+          .filter(Boolean)
+          .join('|')
+      }
+    }
+
     // `false` deixa o factory do módulo indefinido e o React Refresh quebra
     // com "originalFactory is undefined". O stub é um módulo de verdade.
     const stub = join(appDir, 'stubs/empty-module.js')
