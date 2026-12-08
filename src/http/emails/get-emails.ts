@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import type { PaginationResponse } from '@/models/pagination'
 
 export interface EmailBase {
   id: string
@@ -14,9 +15,8 @@ export interface EmailBase {
   is_read: boolean
 }
 
-export interface EmailPageOut {
+export interface EmailPageOut extends PaginationResponse {
   items: EmailBase[]
-  total: number
 }
 
 /** Contagem de e-mails não lidos + aguardando resposta (menu lateral / caixa de entrada). */
@@ -27,18 +27,6 @@ export interface EmailAttentionCountsOut {
 /** @deprecated Use EmailAttentionCountsOut */
 export type EmailUnreadCountOut = EmailAttentionCountsOut
 
-export function getEmails({
-  page,
-  pageSize,
-}: {
-  page: number
-  pageSize: number
-}) {
-  return api.get<EmailPageOut>('/emails', {
-    params: { page, pageSize },
-  })
-}
-
 export function getEmailsNaoLidos({
   page,
   pageSize,
@@ -47,7 +35,7 @@ export function getEmailsNaoLidos({
   pageSize: number
 }) {
   return api.get<EmailPageOut>('/emails/unread', {
-    params: { page, pageSize },
+    params: { page, size: pageSize },
   })
 }
 
@@ -66,7 +54,7 @@ export function getEmailsAguardandoResposta({
   pageSize: number
 }) {
   return api.get<EmailPageOut>('/emails/awaiting-response', {
-    params: { page, pageSize },
+    params: { page, size: pageSize },
   })
 }
 
@@ -78,7 +66,7 @@ export function getEmailsSpam({
   pageSize: number
 }) {
   return api.get<EmailPageOut>('/emails/spam', {
-    params: { page, pageSize },
+    params: { page, size: pageSize },
   })
 }
 
@@ -90,6 +78,6 @@ export function getEmailsRespondidos({
   pageSize: number
 }) {
   return api.get<EmailPageOut>('/emails/responded', {
-    params: { page, pageSize },
+    params: { page, size: pageSize },
   })
 }

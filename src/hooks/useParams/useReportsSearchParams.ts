@@ -9,6 +9,7 @@ import {
 import { z } from 'zod'
 
 import type { GetReportsRequest } from '@/models/interfaces'
+import { parsePageSize } from '@/utils/pagination'
 
 type ReportsQueryKey = ['reports', query: GetReportsRequest]
 
@@ -40,7 +41,7 @@ export function useReportsSearchParams(): UseReportsSearchParamsReturn {
     minLon: z.coerce.number().parse(searchParams.get('minLon')),
     maxLon: z.coerce.number().parse(searchParams.get('maxLon')),
     page: z.coerce.number().parse(searchParams.get('page') ?? '1'),
-    size: z.coerce.number().parse(searchParams.get('size') ?? '10'),
+    size: parsePageSize(searchParams.get('size')),
   }
 
   let formattedSearchParams: GetReportsRequest = {}

@@ -5,6 +5,7 @@ import type {
   MonitoredPlatesSortBy,
   SortDirection,
 } from '@/http/monitored-plates'
+import { parsePageSize } from '@/utils/pagination'
 
 const SORT_FIELDS: MonitoredPlatesSortBy[] = [
   'plate',
@@ -75,7 +76,7 @@ export function useMonitoredPlatesSearchParams(): UseMonitoredPlatesSearchParams
         : undefined
 
   const page = z.coerce.number().parse(searchParams.get('page') ?? '1')
-  const size = z.coerce.number().parse(searchParams.get('size') ?? '10')
+  const size = parsePageSize(searchParams.get('size'))
 
   const validUntilTo = searchParams.get('validUntilTo') || undefined
   const sortByParam = searchParams.get('sortBy')

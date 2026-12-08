@@ -20,9 +20,9 @@ export interface GetInstitutionAuthoritiesResponse extends PaginationResponse {
   items: InstitutionAuthority[]
 }
 
-export interface BackendGetInstitutionAuthoritiesResponse {
+export interface BackendGetInstitutionAuthoritiesResponse
+  extends PaginationResponse {
   items: BackendInstitutionAuthority[]
-  pagination: PaginationResponse
 }
 
 export type { InstitutionAuthority } from '@/models/entities'
@@ -189,11 +189,13 @@ export async function getInstitutionAuthorities({
     `/institution-authorities${queryString ? `?${queryString}` : ''}`,
   )
 
+  const { items, ...pagination } = response.data
+
   return {
     ...response,
     data: {
-      ...response.data.pagination,
-      items: response.data.items.map(mapBackendInstitutionAuthority),
+      ...pagination,
+      items: items.map(mapBackendInstitutionAuthority),
     } satisfies GetInstitutionAuthoritiesResponse,
   }
 }

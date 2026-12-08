@@ -1,6 +1,8 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { z } from 'zod'
 
+import { parsePageSize } from '@/utils/pagination'
+
 type OperationsQueryKey = ['operations', page?: number, size?: number]
 
 export interface FormattedSearchParams {
@@ -20,8 +22,7 @@ export function useOperationsSearchParams(): UseOperationsSearchParamsReturn {
 
   const page =
     z.coerce.number().parse(searchParams.get('page') ?? '1') || undefined
-  const size =
-    z.coerce.number().parse(searchParams.get('size') ?? '10') || undefined
+  const size = parsePageSize(searchParams.get('size'))
 
   function handlePaginate(index: number) {
     router.replace(`demandantes?page=${index}`)

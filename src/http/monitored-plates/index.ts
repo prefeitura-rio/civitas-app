@@ -53,9 +53,8 @@ interface BackendMonitoredPlateResponse {
   updated_at: string | null
 }
 
-interface BackendGetMonitoredPlatesResponse {
+interface BackendGetMonitoredPlatesResponse extends PaginationResponse {
   items: BackendMonitoredPlateResponse[]
-  pagination: PaginationResponse
 }
 
 /** Lean authority reference embedded inside plate list/detail responses.
@@ -275,11 +274,13 @@ export async function getMonitoredPlates({
     },
   )
 
+  const { items, ...pagination } = response.data
+
   return {
     ...response,
     data: {
-      ...response.data.pagination,
-      items: response.data.items.map(mapBackendMonitoredPlate),
+      ...pagination,
+      items: items.map(mapBackendMonitoredPlate),
     } satisfies GetMonitoredPlatesResponse,
   }
 }

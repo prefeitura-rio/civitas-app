@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import type { PaginationResponse } from '@/models/pagination'
 
 import type {
   UserDeactivationReason,
@@ -43,9 +44,8 @@ interface GetUsersWithRolesRequest {
   reason?: UserDeactivationReason
 }
 
-export interface GetUsersWithRolesResponse {
+export interface GetUsersWithRolesResponse extends PaginationResponse {
   items: UserRoleListItem[]
-  total: number
 }
 
 export function getUsersWithRoles({
@@ -60,7 +60,7 @@ export function getUsersWithRoles({
   return api.get<GetUsersWithRolesResponse>('/users-roles', {
     params: {
       page,
-      page_size: size,
+      size,
       ...(search ? { search } : {}),
       ...(status ? { status } : {}),
       ...(role ? { role } : {}),
