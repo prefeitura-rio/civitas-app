@@ -59,7 +59,7 @@ export function ShiftClosingsList() {
       team_id: filters.team_id || undefined,
       shift_date: filters.shift_date || undefined,
       page,
-      page_size: pageSize,
+      size: pageSize,
     }),
     [filters, page, pageSize],
   )
@@ -168,7 +168,7 @@ export function ShiftClosingsList() {
               <Pagination
                 page={data?.page ?? page}
                 total={data?.total ?? 0}
-                size={data?.page_size ?? pageSize}
+                size={data?.size ?? pageSize}
                 onPageChange={async (nextPage) => setPage(nextPage)}
               />
             </div>

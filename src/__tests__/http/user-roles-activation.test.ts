@@ -22,7 +22,7 @@ describe('user-roles activation http', () => {
   it('sends status to /users-roles only when informed', async () => {
     await getUsersWithRoles({ page: 1, size: 10 })
     expect(api.get).toHaveBeenLastCalledWith('/users-roles', {
-      params: { page: 1, page_size: 10 },
+      params: { page: 1, size: 10 },
     })
 
     await getUsersWithRoles({
@@ -32,7 +32,7 @@ describe('user-roles activation http', () => {
       status: 'inactive',
     })
     expect(api.get).toHaveBeenLastCalledWith('/users-roles', {
-      params: { page: 2, page_size: 10, search: 'ana', status: 'inactive' },
+      params: { page: 2, size: 10, search: 'ana', status: 'inactive' },
     })
   })
 

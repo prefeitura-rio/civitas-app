@@ -124,7 +124,7 @@ function normalizeArchiveItem(item: unknown): TicketArchiveListItem {
   }
 }
 
-const ARCHIVE_EXPORT_PAGE_SIZE = 200
+const ARCHIVE_EXPORT_PAGE_SIZE = 100
 const ARCHIVE_LIST_STATE_STORAGE_KEY = 'ticket-archive-list-state'
 const ARCHIVE_RETURN_STORAGE_KEY = 'ticket-archive-return'
 
@@ -187,10 +187,7 @@ function saveArchiveReturn(ticketId: string, state: ArchiveListState) {
   }
 }
 
-type TicketArchiveQueryFilters = Omit<
-  TicketArchiveFilters,
-  'page' | 'page_size'
->
+type TicketArchiveQueryFilters = Omit<TicketArchiveFilters, 'page' | 'size'>
 
 async function fetchAllTicketArchiveItems(
   filters: TicketArchiveQueryFilters,
@@ -203,7 +200,7 @@ async function fetchAllTicketArchiveItems(
     const res = await getTicketArchive({
       ...filters,
       page,
-      page_size: ARCHIVE_EXPORT_PAGE_SIZE,
+      size: ARCHIVE_EXPORT_PAGE_SIZE,
     })
     total = res.total
     const batch = (res.items ?? []).map((item) => normalizeArchiveItem(item))
@@ -325,7 +322,7 @@ export function TicketArchiveList() {
     () => ({
       ...archiveQueryFilters,
       page,
-      page_size: pageSize,
+      size: pageSize,
     }),
     [archiveQueryFilters, page, pageSize],
   )
@@ -642,7 +639,7 @@ export function TicketArchiveList() {
           <Pagination
             page={data?.page ?? page}
             total={data?.total ?? 0}
-            size={data?.page_size ?? pageSize}
+            size={data?.size ?? pageSize}
             onPageChange={async (nextPage) => setPage(nextPage)}
           />
         </div>

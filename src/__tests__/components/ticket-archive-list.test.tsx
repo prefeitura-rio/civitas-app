@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 
 import { TicketArchiveList } from '@/app/(app)/demandas/arquivados/components/ticket-archive-list'
@@ -10,7 +10,7 @@ jest.mock('next/link', () => ({ children, ...props }: any) => (
 ))
 
 jest.mock('sonner', () => ({
-  toast: { message: jest.fn() },
+  toast: { message: jest.fn(), success: jest.fn(), error: jest.fn() },
 }))
 
 jest.mock(
@@ -60,7 +60,7 @@ describe('TicketArchiveList', () => {
     mockedGetTicketArchive.mockResolvedValue({
       total: 1,
       page: 1,
-      page_size: 20,
+      size: 20,
       pages: 1,
       items: [
         {
@@ -122,6 +122,59 @@ describe('TicketArchiveList', () => {
     expect(ticketUrl.search).toBe('')
     expect(mockedToastMessage).toHaveBeenCalledWith(
       'Filtros ativos foram restaurados.',
+    )
+  })
+
+  it('exports every page of the archive asking 100 items per request', async () => {
+    renderList()
+    await screen.findByText('Coordenadores')
+
+    const item = (id: string) => ({
+      id,
+      ticket: id,
+      requester_operation: 'Ricardo',
+      team: 'Administrativo',
+      assignee: '-',
+      services: [],
+      status: 'FINALIZADO',
+    })
+    mockedGetTicketArchive.mockReset()
+    mockedGetTicketArchive
+      .mockResolvedValueOnce({
+        total: 101,
+        page: 1,
+        size: 100,
+        pages: 2,
+        items: Array.from({ length: 100 }, (_, i) => item(`t${i}`)),
+      })
+      .mockResolvedValueOnce({
+        total: 101,
+        page: 2,
+        size: 100,
+        pages: 2,
+        items: [item('t100')],
+      })
+    URL.createObjectURL = jest.fn(() => 'blob:csv')
+    URL.revokeObjectURL = jest.fn()
+    jest
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Exportação concluída (101 linhas).',
+      ),
+    )
+    expect(mockedGetTicketArchive).toHaveBeenCalledTimes(2)
+    expect(mockedGetTicketArchive).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ page: 1, size: 100 }),
+    )
+    expect(mockedGetTicketArchive).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ page: 2, size: 100 }),
     )
   })
 })

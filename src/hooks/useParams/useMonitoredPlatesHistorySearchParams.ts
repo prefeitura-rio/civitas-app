@@ -8,6 +8,7 @@ import type {
   MonitoredPlateHistorySortDirection,
   MonitoredPlateHistoryStatusFilter,
 } from '@/http/cars/monitored/get-monitored-plates-history'
+import { parsePageSize } from '@/utils/pagination'
 
 type MonitoredPlatesQueryKey = [
   'cars',
@@ -104,7 +105,7 @@ export function useMonitoredPlatesHistorySearchParams(): UseMonitoredPlatesSearc
       : parseEndReason(searchParams.get('endReason'))
 
   const page = z.coerce.number().parse(searchParams.get('page') ?? '1')
-  const size = z.coerce.number().parse(searchParams.get('size') ?? '10')
+  const size = parsePageSize(searchParams.get('size'))
   const { sortBy, sortDirection } = parseSort(
     searchParams.get('sortBy'),
     searchParams.get('sortDirection'),

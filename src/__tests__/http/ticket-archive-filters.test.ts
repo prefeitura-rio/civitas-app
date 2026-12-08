@@ -36,14 +36,14 @@ describe('archive ticket filters', () => {
       participant_id: ['user-1'],
       team: ['team-1'],
       page: 2,
-      page_size: 50,
+      size: 50,
     })
 
     expect(api.post).toHaveBeenCalledWith('/tickets/archive', {
       search: undefined,
       participant_id: ['user-1'],
       page: 2,
-      page_size: 50,
+      size: 50,
       operation_id: undefined,
       requester: undefined,
       assignee_id: undefined,
