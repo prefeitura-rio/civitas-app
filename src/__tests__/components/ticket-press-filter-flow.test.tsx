@@ -55,7 +55,7 @@ describe.each([
       return {
         data:
           url === '/tickets/archive'
-            ? { ...section, page: 1, page_size: 20, pages: 1 }
+            ? { ...section, page: 1, size: 20, pages: 1 }
             : {
                 pending: section,
                 restricted: null,

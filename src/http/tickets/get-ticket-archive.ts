@@ -8,7 +8,7 @@ export type TicketArchiveFilters = {
   search?: string
   participant_id?: string[]
   page?: number
-  page_size?: number
+  size?: number
   operation_id?: string[]
   requester?: string[]
   assignee_id?: string[]
@@ -42,7 +42,7 @@ export type TicketArchivePageOut = {
   items: TicketArchiveListItem[]
   total: number
   page: number
-  page_size: number
+  size: number
   pages: number
 }
 
@@ -51,7 +51,7 @@ export async function getTicketArchive(filters: TicketArchiveFilters) {
     search: filters.search?.trim() || undefined,
     participant_id: filters.participant_id,
     page: filters.page ?? 1,
-    page_size: filters.page_size ?? 20,
+    size: filters.size ?? 20,
     operation_id: filters.operation_id,
     requester: filters.requester,
     assignee_id: filters.assignee_id,

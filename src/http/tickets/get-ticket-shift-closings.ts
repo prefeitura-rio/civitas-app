@@ -5,7 +5,7 @@ export type TicketShiftClosingFilters = {
   team_id?: string
   shift_date?: string
   page?: number
-  page_size?: number
+  size?: number
 }
 
 export type TicketShiftClosingListItem = {
@@ -21,7 +21,7 @@ export type TicketShiftClosingListOut = {
   items: TicketShiftClosingListItem[]
   total: number
   page: number
-  page_size: number
+  size: number
   pages: number
 }
 
@@ -36,7 +36,7 @@ export async function getTicketShiftClosings(
         team_id: filters.team_id || undefined,
         shift_date: filters.shift_date || undefined,
         page: filters.page ?? 1,
-        page_size: filters.page_size ?? 20,
+        size: filters.size ?? 20,
       },
     },
   )

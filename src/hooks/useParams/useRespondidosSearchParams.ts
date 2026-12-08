@@ -3,19 +3,14 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useMemo } from 'react'
 
+import { parsePageSize } from '@/utils/pagination'
+
 const DEFAULT_PAGE = 1
-const DEFAULT_SIZE = 10
 
 function parsePage(value: string | null): number {
   const n = Number(value)
   if (!Number.isFinite(n) || n < 1) return DEFAULT_PAGE
   return Math.floor(n)
-}
-
-function parsePageSize(value: string | null): number {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n < 1) return DEFAULT_SIZE
-  return Math.min(100, Math.max(1, Math.floor(n)))
 }
 
 export function useRespondidosSearchParams() {

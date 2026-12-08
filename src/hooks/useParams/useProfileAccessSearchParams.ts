@@ -9,6 +9,7 @@ import {
   type UserStatusFilter,
 } from '@/http/user-roles/deactivation-reasons'
 import { USER_ROLES, type UserRoleEnum } from '@/http/user-roles/user-roles'
+import { parsePageSize } from '@/utils/pagination'
 
 const STATUS_VALUES: UserStatusFilter[] = ['active', 'inactive', 'all']
 
@@ -44,7 +45,7 @@ export function useProfileAccessSearchParams() {
   const searchParams = useSearchParams()
 
   const page = Number(searchParams.get('page') || 1)
-  const size = Number(searchParams.get('size') || 10)
+  const size = parsePageSize(searchParams.get('size'))
   const search = (searchParams.get('search') ?? '').trim()
   const status = parseStatus(searchParams.get('status'))
   const role = parseRole(searchParams.get('role'))
