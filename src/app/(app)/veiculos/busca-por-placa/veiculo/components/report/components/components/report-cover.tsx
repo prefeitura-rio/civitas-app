@@ -421,10 +421,11 @@ export function ReportCover({
           3. Veículo Possivelmente Parado:
         </Text>
         <Text style={styles.paragraph}>
-          Essa função tem por objetivo sinalizar quando um veículo possivelmente
-          está parado, identificando detecções consecutivas da mesma placa
-          realizadas no mesmo ponto ou em pontos próximos (até 30 metros de
-          distância), em um intervalo inferior a 10 minutos.
+          Esta função tem por objetivo sinalizar quando um veículo possivelmente
+          está parado ou estacionado em um local. Para apontar isso, o sistema
+          identifica detecções consecutivas da mesma placa realizadas no mesmo
+          ponto ou em pontos próximos (até 30 metros de distância), com
+          intervalo inferior a 10 minutos entre uma detecção e a seguinte.
         </Text>
 
         <Text style={styles.paragraph}>
@@ -434,10 +435,27 @@ export function ReportCover({
           intermediárias, que não são exibidas como posições individuais.
         </Text>
         <Text style={styles.paragraph}>
-          Essa indicação não gera uma viagem independente. Quando a detecção
-          final da sequência marca o início de uma nova viagem, a detecção
-          inicial é replicada nessa viagem para representar o intervalo
-          identificado, permanecendo também no encerramento da viagem anterior.
+          Essa indicação não gera uma viagem independente. Quando, após um
+          período de permanência, o veículo é detectado em outro local,
+          entende-se que o veículo não mais está parado e assim se inicia uma
+          nova viagem, sendo a última detecção do veículo naquele ponto
+          replicada nesta próxima viagem, de forma que se possa entender a
+          continuidade desse tipo de evento.
+        </Text>
+
+        <Text style={styles.paragraph}>
+          Exemplo: um veículo circulava pela cidade e, às 10h00, foi detectado
+          em um ponto onde permaneceu sendo detectado pelo mesmo equipamento de
+          leitura LPR até as 11h25. Durante esse período, a câmera registrou 230
+          leituras consecutivas da placa, todas com intervalo inferior a 10
+          minutos entre si. Em vez de exibir as 230 leituras, o relatório mostra
+          apenas a primeira (10h00) e a última (11h25) detecções, ambas com a
+          indicação &quot;Possivelmente parado – 230 leituras&quot;. As 228
+          leituras intermediárias estão contabilizadas nesse total, mas não
+          aparecem como posições individuais, porque fazem parte das detecções
+          possivelmente paradas do veículo. Após as 11h25, o veículo volta a
+          circular e é detectado em outro local, que será exibido normalmente,
+          conforme novas detecções.
         </Text>
 
         <Text style={styles.paragraph}>
@@ -494,7 +512,7 @@ export function ReportCover({
           As informações apresentadas neste relatório devem ser interpretadas
           considerando as seguintes limitações:
         </Text>
-        <View break style={styles.unorderedList}>
+        <View style={styles.unorderedList}>
           {limitations.map(renderLimitationItem)}
         </View>
 
