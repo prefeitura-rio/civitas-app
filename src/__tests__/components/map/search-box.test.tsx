@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -26,21 +24,6 @@ jest.mock('@/stores/use-map-store', () => ({
 const mockGetPlaces = getPlaces as jest.MockedFunction<typeof getPlaces>
 
 describe('SearchBox', () => {
-  const originalFetch = global.fetch
-  beforeAll(() => {
-    const boundaries = JSON.parse(
-      readFileSync(
-        'public/vehicle-intelligence/data/bairros_rio.geojson',
-        'utf8',
-      ),
-    )
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => boundaries })
-  })
-  afterAll(() => {
-    global.fetch = originalFetch
-  })
   let queryClient: QueryClient
   const mockSetAddressMarker = jest.fn()
   const mockSetIsVisible = jest.fn()
@@ -144,10 +127,7 @@ describe('SearchBox', () => {
         jest.advanceTimersByTime(1)
       })
       expect(mockGetPlaces).toHaveBeenCalledTimes(1)
-      expect(mockGetPlaces).toHaveBeenCalledWith(
-        'Rua da Assembleia',
-        expect.any(Array),
-      )
+      expect(mockGetPlaces).toHaveBeenCalledWith('Rua da Assembleia')
       expect(
         screen.getByText(mockSuggestions[0].properties!.full_address),
       ).toBeVisible()
@@ -447,31 +427,7 @@ describe('SearchBox', () => {
     expect(mockSetRadarInfoMode).not.toHaveBeenCalled()
   })
 
-  it.each(['-22.808889, -43.413889', '-22.883, -43.103'])(
-    'rejects coordinates outside Rio: %s',
-    async (query) => {
-      render(
-        <SearchBox
-          isVisible={false}
-          setAddressMarker={mockSetAddressMarker}
-          setIsVisible={mockSetIsVisible}
-          setViewport={mockSetViewport}
-        />,
-        { wrapper: createWrapper },
-      )
-      const input = screen.getByPlaceholderText(defaultPlaceholder)
-      fireEvent.focus(input)
-      fireEvent.change(input, { target: { value: query } })
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Informe coordenadas dentro do município do Rio de Janeiro.',
-      )
-      expect(getReversePlaces).not.toHaveBeenCalled()
-      expect(mockSetAddressMarker).not.toHaveBeenCalled()
-      expect(mockSetViewport).not.toHaveBeenCalled()
-    },
-  )
-
-  it('filters addresses in neighboring cities even inside the bounding box', async () => {
+  it('shows and selects addresses outside Rio', async () => {
     mockGetPlaces.mockResolvedValue({
       type: 'FeatureCollection',
       features: [
@@ -500,14 +456,27 @@ describe('SearchBox', () => {
     expect(
       await screen.findByText(mockSuggestions[0].properties!.full_address),
     ).toBeVisible()
-    expect(screen.queryByText('Endereço em Nilópolis')).not.toBeInTheDocument()
-    expect(mockGetPlaces).toHaveBeenCalledWith(
-      'Endereço',
-      expect.arrayContaining([expect.any(Number)]),
-    )
+    const outsideAddress = await screen.findByText('Endereço em Nilópolis')
+    expect(outsideAddress).toBeVisible()
+    expect(mockGetPlaces).toHaveBeenCalledWith('Endereço')
+    fireEvent.mouseDown(outsideAddress)
+    expect(mockSetAddressMarker).toHaveBeenCalledWith({
+      longitude: -43.413889,
+      latitude: -22.808889,
+    })
+    expect(mockSetViewport).toHaveBeenCalledWith({
+      zoom: 14.15,
+      longitude: -43.413889,
+      latitude: -22.808889,
+    })
   })
 
-  it('places a pin for coordinates', async () => {
+  it.each([
+    [-22.9068, -43.1729],
+    [-22.808889, -43.413889],
+    [-22.883, -43.103],
+    [48.8566, 2.3522],
+  ])('places a pin for coordinates %s, %s', async (latitude, longitude) => {
     jest.mocked(getReversePlaces).mockResolvedValue({
       type: 'FeatureCollection',
       features: mockSuggestions,
@@ -523,13 +492,19 @@ describe('SearchBox', () => {
     )
     const input = screen.getByPlaceholderText(defaultPlaceholder)
     fireEvent.focus(input)
-    fireEvent.change(input, { target: { value: '-22.906800, -43.172900' } })
+    fireEvent.change(input, { target: { value: `${latitude}, ${longitude}` } })
     fireEvent.mouseDown(
       await screen.findByText(mockSuggestions[0].properties!.full_address),
     )
     expect(mockSetAddressMarker).toHaveBeenCalledWith({
-      longitude: -43.1729,
-      latitude: -22.9068,
+      longitude,
+      latitude,
+    })
+    expect(getReversePlaces).toHaveBeenCalledWith(latitude, longitude)
+    expect(mockSetViewport).toHaveBeenCalledWith({
+      zoom: 14.15,
+      longitude,
+      latitude,
     })
     expect(mockSetIsVisible).toHaveBeenCalledWith(true)
   })

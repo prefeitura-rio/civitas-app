@@ -27,7 +27,6 @@ import {
   getCollectionPointOrigin,
 } from '@/utils/collection-point-origin'
 import { parseCoordinates } from '@/utils/coordinate-parser'
-import { getRioSearchArea } from '@/utils/rio-search-area'
 
 const searchFormSchema = z.object({
   address: z.string().min(1),
@@ -147,29 +146,12 @@ export function SearchBox({
     const getData = async (query: string) => {
       try {
         const coordinates = parseCoordinates(query)
-        const area = await getRioSearchArea()
-        if (!active) return
-        if (
-          coordinates &&
-          !area.contains([coordinates.longitude, coordinates.latitude])
-        ) {
-          setSearchMessage(
-            'Informe coordenadas dentro do município do Rio de Janeiro.',
-          )
-          return
-        }
         const data = coordinates
           ? await getReversePlaces(coordinates.latitude, coordinates.longitude)
-          : await getPlaces(query, area.bounds)
+          : await getPlaces(query)
         if (!active) return
-        const places = data.features.filter((feature) =>
-          area.contains([
-            feature.properties?.coordinates?.longitude,
-            feature.properties?.coordinates?.latitude,
-          ]),
-        )
         setSuggestions(
-          places.map((feature) =>
+          data.features.map((feature) =>
             coordinates
               ? {
                   ...feature,
@@ -178,10 +160,8 @@ export function SearchBox({
               : feature,
           ),
         )
-        if (!places.length) {
-          setSearchMessage(
-            'Nenhum endereço encontrado no município do Rio de Janeiro.',
-          )
+        if (!data.features.length) {
+          setSearchMessage('Nenhum endereço encontrado.')
         }
       } catch (error) {
         console.error(error)

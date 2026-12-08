@@ -13,20 +13,10 @@ beforeEach(() => {
   })
 })
 
-it('limits address candidates to the supplied municipal bounds and Brazil', async () => {
-  const bounds: [number, number, number, number] = [
-    -43.79547, -23.08291, -43.0969, -22.74603,
-  ]
-  await getPlaces('Rua A & B', bounds)
+it('encodes the query without restricting bounds or country', async () => {
+  await getPlaces('Rua A & B')
   const url = new URL(mockedAxios.get.mock.calls[0][0])
   expect(url.searchParams.get('q')).toBe('Rua A & B')
-  expect(url.searchParams.get('bbox')).toBe(bounds.join(','))
-  expect(url.searchParams.get('country')).toBe('br')
-})
-
-it('keeps unrestricted lookups available to other callers', async () => {
-  await getPlaces('Rua A')
-  const url = new URL(mockedAxios.get.mock.calls[0][0])
   expect(url.searchParams.has('bbox')).toBe(false)
   expect(url.searchParams.has('country')).toBe(false)
 })

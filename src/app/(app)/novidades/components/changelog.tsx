@@ -19,6 +19,37 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
+    title: '8 de Dezembro de 2026',
+    subCards: [
+      {
+        tag: 'Alterado',
+        title: 'Campo de busca no Mapa',
+        content: (
+          <>
+            <p>
+              O campo de busca do mapa permite localizar equipamentos LPR e
+              câmeras pelo número exibido, respeitando os filtros ativos de
+              camadas e origem. Equipamentos ocultos pelos filtros não aparecem
+              nos resultados. A busca considera o número completo e ignora zeros
+              à esquerda: pesquisar por <strong>23</strong> encontra{' '}
+              <strong>0000023</strong>. Quando vários equipamentos têm o mesmo
+              número, todos aparecem na lista, identificados pelo tipo e pela
+              origem.
+            </p>
+            <p>
+              Ao selecionar um resultado, o mapa aproxima o equipamento, abre o
+              card de informações e o destaca com um círculo vermelho enquanto o
+              ícone individual estiver visível. Pressionar Enter seleciona um
+              resultado único; quando há vários, mantém a lista aberta para
+              escolha. As buscas por endereço ou coordenadas exibem um pin no
+              local selecionado.
+            </p>
+          </>
+        ),
+      },
+    ],
+  },
+  {
     title: '1 de Dezembro de 2026',
     subCards: [
       {
@@ -277,37 +308,6 @@ export const changelog: Card[] = [
             Ao tentar entrar de novo, ele recebe a orientação de procurar a
             coordenação.
           </p>
-        ),
-      },
-    ],
-  },
-  {
-    title: '24 de Novembro de 2026',
-    subCards: [
-      {
-        tag: 'Alterado',
-        title: 'Campo de busca no Mapa',
-        content: (
-          <>
-            <p>
-              O campo de busca do mapa permite localizar equipamentos LPR e
-              câmeras pelo número exibido, respeitando os filtros ativos de
-              camadas e origem. Equipamentos ocultos pelos filtros não aparecem
-              nos resultados. A busca considera o número completo e ignora zeros
-              à esquerda: pesquisar por <strong>23</strong> encontra{' '}
-              <strong>0000023</strong>. Quando vários equipamentos têm o mesmo
-              número, todos aparecem na lista, identificados pelo tipo e pela
-              origem.
-            </p>
-            <p>
-              Ao selecionar um resultado, o mapa aproxima o equipamento, abre
-              o card de informações e o destaca com um círculo vermelho enquanto
-              o ícone individual estiver visível. Pressionar Enter seleciona um
-              resultado único; quando há vários, mantém a lista aberta para
-              escolha. As buscas por endereço ou coordenadas exibem um pin no
-              local selecionado.
-            </p>
-          </>
         ),
       },
     ],
