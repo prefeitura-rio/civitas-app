@@ -6,6 +6,7 @@ import {
   isValidSession,
   validateAndRefreshSession,
 } from '@/auth/session'
+import { SESSION_EXPIRED_PATH } from '@/lib/auth-session-end'
 import {
   type CurrentTerms,
   fetchCurrentTerms,
@@ -18,9 +19,11 @@ export async function requireActiveTerms(): Promise<CurrentTerms> {
     redirect('/auth/sign-in')
   }
 
-  const result = await validateAndRefreshSession(sessionValue, false, false)
+  // Renova aqui o token vencido: sem isso a consulta abaixo volta 401 e derruba a sessão. Um Server Component não
+  // grava o token novo; o BFF grava na primeira chamada do navegador.
+  const result = await validateAndRefreshSession(sessionValue, false, true)
   if (!result.session) {
-    redirect('/auth/sign-in')
+    redirect(SESSION_EXPIRED_PATH)
   }
 
   let terms: CurrentTerms | null
@@ -31,7 +34,7 @@ export async function requireActiveTerms(): Promise<CurrentTerms> {
     )
   } catch (error) {
     if (error instanceof TermsStatusError && error.status === 401) {
-      redirect('/auth/sign-in')
+      redirect(SESSION_EXPIRED_PATH)
     }
     throw error
   }

@@ -11,6 +11,12 @@ export const USER_DEACTIVATED_CODE = 'user_deactivated'
 export const SESSION_ENDED_HEADER = 'x-civitas-session-ended'
 export const SESSION_INVALIDATED_CODE = 'session_invalidated'
 
+/**
+ * Para onde um Server Component manda uma sessão que não serve mais. Ele não grava cookies; um redirect direto para
+ * /auth/sign-in deixaria o cookie, e o layout de /auth, que só confere o cookie, voltaria para / (loop).
+ */
+export const SESSION_EXPIRED_PATH = '/api/auth/session-expired'
+
 export type SessionEndNotice =
   | typeof SESSION_INVALIDATED_CODE
   | typeof USER_DEACTIVATED_CODE

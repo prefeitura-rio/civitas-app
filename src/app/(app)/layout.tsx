@@ -16,6 +16,7 @@ import {
   parseTicketModulePermissionsCookie,
   TICKET_MODULE_PERMISSIONS_COOKIE,
 } from '@/http/tickets/ticket-module-permissions-me'
+import { SESSION_EXPIRED_PATH } from '@/lib/auth-session-end'
 import { fetchCurrentTerms, TermsStatusError } from '@/lib/terms-of-use'
 
 import { ImpersonationShell } from './components/impersonation/impersonation-shell'
@@ -32,9 +33,11 @@ export default async function AppLayout({
     redirect('/auth/sign-in')
   }
 
-  const result = await validateAndRefreshSession(sessionValue, false, false)
+  // Renova aqui o token vencido: sem isso a consulta abaixo volta 401 e derruba a sessão. Um layout não grava o
+  // token novo; o BFF grava na primeira chamada do navegador.
+  const result = await validateAndRefreshSession(sessionValue, false, true)
   if (!result.session) {
-    redirect('/auth/sign-in')
+    redirect(SESSION_EXPIRED_PATH)
   }
 
   let terms = null
@@ -45,7 +48,7 @@ export default async function AppLayout({
     )
   } catch (error) {
     if (error instanceof TermsStatusError && error.status === 401) {
-      redirect('/auth/sign-in')
+      redirect(SESSION_EXPIRED_PATH)
     }
     redirect('/termo-de-uso')
   }
