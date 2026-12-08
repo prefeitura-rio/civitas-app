@@ -19,6 +19,25 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
+    title: '8 de Dezembro de 2026',
+    subCards: [
+      {
+        tag: 'Corrigido',
+        title: 'Acesso ao voltar com a sessão expirada',
+        content: (
+          <p>
+            Quem voltava ao CIVITAS com a sessão encerrada, por exemplo depois
+            de entrar em outro navegador, podia ficar preso numa página com o
+            erro de &quot;redirecionamentos demais&quot; e só conseguia entrar
+            depois de limpar os dados do site. Agora o sistema renova o acesso
+            quando possível e, quando a sessão não vale mais, leva direto à tela
+            de login.
+          </p>
+        ),
+      },
+    ],
+  },
+  {
     title: '1 de Dezembro de 2026',
     subCards: [
       {
