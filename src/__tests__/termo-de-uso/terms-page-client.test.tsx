@@ -870,7 +870,7 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     })
   })
 
-  it('requireActiveTerms returns terms for both accepted: false and accepted: true, redirects / on 404, and /auth/sign-in on 401', async () => {
+  it('requireActiveTerms returns terms for both accepted: false and accepted: true, redirects / on 404, and ends the session on 401', async () => {
     const pending = buildTerms({ accepted: false })
     fetchCurrentTerms.mockResolvedValueOnce(pending)
     await expect(requireActiveTerms()).resolves.toEqual(pending)
@@ -887,7 +887,7 @@ describe('acceptTermsAction & requireActiveTerms', () => {
 
     fetchCurrentTerms.mockRejectedValueOnce(new TermsStatusError(401))
     await expect(requireActiveTerms()).rejects.toThrow(
-      'NEXT_REDIRECT:/auth/sign-in',
+      'NEXT_REDIRECT:/api/auth/session-expired',
     )
   })
 })
