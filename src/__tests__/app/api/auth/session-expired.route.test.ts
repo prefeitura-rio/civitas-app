@@ -4,9 +4,15 @@
  * Destino dos Server Components que descobrem uma sessão morta. Um layout não grava cookies: se só redirecionasse
  * para /auth/sign-in, o layout de /auth veria o cookie ainda válido e mandaria de volta para / (loop).
  */
-import { GET } from '@/app/api/auth/session-expired/route'
+import { dynamic, GET } from '@/app/api/auth/session-expired/route'
 
 describe('GET /api/auth/session-expired', () => {
+  // Um GET que não lê o request é estático no Next 14: o `next build` o executaria (sem AUTH_SESSION_SECRET na
+  // imagem) e serviria a mesma resposta guardada a todos.
+  it('não é pré-renderizada no build', () => {
+    expect(dynamic).toBe('force-dynamic')
+  })
+
   it('apaga os cookies de sessão e redireciona para o login', async () => {
     const response = await GET()
 
