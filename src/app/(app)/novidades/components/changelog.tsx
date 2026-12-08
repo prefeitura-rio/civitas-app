@@ -27,22 +27,20 @@ export const changelog: Card[] = [
         content: (
           <>
             <p>
-              O campo de busca do mapa permite localizar equipamentos LPR e
-              câmeras pelo número exibido, respeitando os filtros ativos de
-              camadas e origem. Equipamentos ocultos pelos filtros não aparecem
-              nos resultados. A busca considera o número completo e ignora zeros
-              à esquerda: pesquisar por <strong>23</strong> encontra{' '}
+              A busca do mapa lista câmeras e equipamentos LPR com código, tipo,
+              endereço e origem, respeitando os filtros ativos de camadas e
+              origem. Equipamentos ocultos pelos filtros não aparecem nos
+              resultados. A busca considera o código completo e ignora zeros à
+              esquerda: pesquisar por <strong>23</strong> encontra{' '}
               <strong>0000023</strong>. Quando vários equipamentos têm o mesmo
-              número, todos aparecem na lista, identificados pelo tipo e pela
-              origem.
+              código, todos aparecem na lista.
             </p>
             <p>
-              Ao selecionar um resultado, o mapa aproxima o equipamento, abre o
-              card de informações e o destaca com um círculo vermelho enquanto o
-              ícone individual estiver visível. Pressionar Enter seleciona um
-              resultado único; quando há vários, mantém a lista aberta para
-              escolha. As buscas por endereço ou coordenadas exibem um pin no
-              local selecionado.
+              Ao selecionar um resultado, o mapa aproxima o equipamento e abre o
+              card Informações do Equipamento já disponível no mapa. Pressionar
+              Enter seleciona um resultado único; quando há vários, mantém a
+              lista aberta para escolha. As buscas por endereço ou coordenadas
+              exibem um pin no local selecionado.
             </p>
           </>
         ),
