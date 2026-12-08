@@ -20,6 +20,7 @@ import { getReversePlaces } from '@/http/mapbox/get-reverse-places'
 import { cn } from '@/lib/utils'
 import type { Camera, CollectionPoint } from '@/models/entities'
 import type { AddressMarker, SetViewportProps } from '@/models/utils'
+import { useMapStore } from '@/stores/use-map-store'
 import { getCoincidentPointOffsets } from '@/utils/coincident-point-offsets'
 import {
   getCameraOrigin,
@@ -33,6 +34,16 @@ const searchFormSchema = z.object({
 })
 
 type SearchForm = z.infer<typeof searchFormSchema>
+type EquipmentSuggestion = {
+  code: string
+  location: string | null
+  origin: string
+  type: 'LPR' | 'Câmera'
+  equipment: CollectionPoint | Camera
+  position: [number, number]
+}
+
+const noop = () => {}
 
 interface SearchBoxProps {
   setAddressMarker: Dispatch<SetStateAction<AddressMarker | null>>
@@ -45,6 +56,8 @@ interface SearchBoxProps {
   cameras?: Camera[]
   visibleRadars?: CollectionPoint[]
   visibleCameras?: Camera[]
+  setSelectedRadar?: (radar: CollectionPoint | null) => void
+  selectCamera?: (camera: Camera | null, clearRadar?: () => void) => void
 }
 
 export function SearchBox({
@@ -57,6 +70,8 @@ export function SearchBox({
   cameras,
   visibleRadars,
   visibleCameras,
+  setSelectedRadar = noop,
+  selectCamera = noop,
   placeHolder = 'Pesquise um endereço, equipamento ou coordenadas',
 }: SearchBoxProps) {
   const [suggestions, setSuggestions] = useState<Feature[]>([])
@@ -70,7 +85,7 @@ export function SearchBox({
 
   const address = watch('address')
   const debouncedAddress = useDebounce(address, 400)
-  const equipmentSuggestions = useMemo(() => {
+  const equipmentSuggestions = useMemo<EquipmentSuggestion[]>(() => {
     const normalize = (code: string) =>
       code
         .trim()
@@ -98,6 +113,7 @@ export function SearchBox({
           location: radar.location,
           origin: getCollectionPointOrigin(radar.company),
           type: 'LPR',
+          equipment: radar,
           position: radarPositions.get(radar) ?? [
             radar.longitude,
             radar.latitude,
@@ -110,6 +126,7 @@ export function SearchBox({
           location: camera.location,
           origin: getCameraOrigin(camera.sistemaOrigem),
           type: 'Câmera',
+          equipment: camera,
           position: cameraPositions.get(camera) ?? [
             camera.longitude,
             camera.latitude,
@@ -259,13 +276,26 @@ export function SearchBox({
                   onClick={() => {
                     setValue('address', equipment.code)
                     setViewport({
-                      zoom: 20,
+                      zoom: 18,
                       longitude: equipment.position[0],
                       latitude: equipment.position[1],
                     })
                     setAddressMarker(null)
                     setIsVisible(false)
                     setOpenSuggestions(false)
+                    if (equipment.type === 'LPR') {
+                      useMapStore
+                        .getState()
+                        .setRadarInfoMode(
+                          equipment.equipment as CollectionPoint,
+                        )
+                      setSelectedRadar(null)
+                    } else {
+                      selectCamera(equipment.equipment as Camera, () => {
+                        setSelectedRadar(null)
+                        useMapStore.getState().setRadarInfoMode(null)
+                      })
+                    }
                   }}
                 >
                   <span className="font-medium">

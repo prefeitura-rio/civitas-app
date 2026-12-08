@@ -121,6 +121,8 @@ export function Map() {
           cameras={mapLayers.cameras}
           visibleRadars={mapLayers.searchRadars}
           visibleCameras={mapLayers.searchCameras}
+          setSelectedRadar={mapLayers.setSelectedRadar}
+          selectCamera={mapLayers.selectCamera}
         />
       </div>
       <SelectionCards mapWidth={mapSize?.width} />

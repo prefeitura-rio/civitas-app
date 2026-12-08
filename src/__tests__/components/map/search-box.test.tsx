@@ -16,6 +16,12 @@ jest.mock('@/http/mapbox/get-places', () => ({
 jest.mock('@/http/mapbox/get-reverse-places', () => ({
   getReversePlaces: jest.fn(),
 }))
+const mockSetRadarInfoMode = jest.fn()
+jest.mock('@/stores/use-map-store', () => ({
+  useMapStore: Object.assign(jest.fn(), {
+    getState: () => ({ setRadarInfoMode: mockSetRadarInfoMode }),
+  }),
+}))
 
 const mockGetPlaces = getPlaces as jest.MockedFunction<typeof getPlaces>
 
@@ -39,6 +45,8 @@ describe('SearchBox', () => {
   const mockSetAddressMarker = jest.fn()
   const mockSetIsVisible = jest.fn()
   const mockSetViewport = jest.fn()
+  const mockSetSelectedRadar = jest.fn()
+  const mockSelectCamera = jest.fn()
   const defaultPlaceholder = 'Pesquise um endereço, equipamento ou coordenadas'
 
   beforeEach(() => {
@@ -51,6 +59,7 @@ describe('SearchBox', () => {
     })
 
     jest.clearAllMocks()
+    mockSetRadarInfoMode.mockClear()
   })
 
   const createWrapper = ({ children }: { children: React.ReactNode }) => (
@@ -115,6 +124,8 @@ describe('SearchBox', () => {
         setAddressMarker={mockSetAddressMarker}
         setIsVisible={mockSetIsVisible}
         setViewport={mockSetViewport}
+        setSelectedRadar={mockSetSelectedRadar}
+        selectCamera={mockSelectCamera}
       />,
       { wrapper: createWrapper },
     )
@@ -200,6 +211,8 @@ describe('SearchBox', () => {
           setAddressMarker={mockSetAddressMarker}
           setIsVisible={mockSetIsVisible}
           setViewport={mockSetViewport}
+          setSelectedRadar={mockSetSelectedRadar}
+          selectCamera={mockSelectCamera}
           radars={radars}
           onSubmit={onSubmit}
         />,
@@ -216,7 +229,7 @@ describe('SearchBox', () => {
       expect(mockSetViewport).not.toHaveBeenCalled()
       fireEvent.click(options[count - 1])
       expect(mockSetViewport).toHaveBeenCalledWith({
-        zoom: 20,
+        zoom: 18,
         longitude: radars[count - 1].longitude,
         latitude: radars[count - 1].latitude,
       })
@@ -224,6 +237,10 @@ describe('SearchBox', () => {
       expect(mockSetAddressMarker).toHaveBeenCalledWith(null)
       expect(mockSetAddressMarker).toHaveBeenCalledTimes(1)
       expect(mockSetIsVisible).toHaveBeenCalledWith(false)
+      expect(mockSetRadarInfoMode).toHaveBeenCalledWith(radars[count - 1])
+      expect(mockSetSelectedRadar).toHaveBeenCalledWith(null)
+      expect(mockSelectCamera).not.toHaveBeenCalled()
+      expect(mockSelectCamera).not.toHaveBeenCalled()
       fireEvent.change(input, { target: { value: '2573' } })
       expect(screen.getByText(`Equipamentos (${count})`)).toBeVisible()
     },
@@ -325,6 +342,8 @@ describe('SearchBox', () => {
         setAddressMarker={mockSetAddressMarker}
         setIsVisible={mockSetIsVisible}
         setViewport={mockSetViewport}
+        setSelectedRadar={mockSetSelectedRadar}
+        selectCamera={mockSelectCamera}
         radars={[equipment]}
         cameras={[camera]}
       />,
@@ -338,11 +357,13 @@ describe('SearchBox', () => {
       screen.getByRole('button', { name: /2573 · Câmera · TIXI/ }),
     )
     expect(mockSetViewport).toHaveBeenCalledWith({
-      zoom: 20,
+      zoom: 18,
       longitude: camera.longitude,
       latitude: camera.latitude,
     })
     expect(mockSetAddressMarker).toHaveBeenCalledWith(null)
+    expect(mockSelectCamera).toHaveBeenCalledWith(camera, expect.any(Function))
+    expect(mockSetRadarInfoMode).not.toHaveBeenCalled()
   })
 
   it.each(['-22.808889, -43.413889', '-22.883, -43.103'])(
