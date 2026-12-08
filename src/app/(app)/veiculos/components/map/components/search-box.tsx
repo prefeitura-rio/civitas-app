@@ -57,6 +57,7 @@ interface SearchBoxProps {
   visibleRadars?: CollectionPoint[]
   visibleCameras?: Camera[]
   setSelectedRadar?: (radar: CollectionPoint | null) => void
+  setSelectedCamera?: (camera: Camera | null) => void
   selectCamera?: (camera: Camera | null, clearRadar?: () => void) => void
 }
 
@@ -71,6 +72,7 @@ export function SearchBox({
   visibleRadars,
   visibleCameras,
   setSelectedRadar = noop,
+  setSelectedCamera = noop,
   selectCamera = noop,
   placeHolder = 'Pesquise um endereço, equipamento ou coordenadas',
 }: SearchBoxProps) {
@@ -108,7 +110,7 @@ export function SearchBox({
     return [
       ...(visibleRadars ?? radars ?? [])
         .filter((radar) => matches(radar.cetRioCode))
-        .map((radar) => ({
+        .map<EquipmentSuggestion>((radar) => ({
           code: radar.cetRioCode,
           location: radar.location,
           origin: getCollectionPointOrigin(radar.company),
@@ -121,7 +123,7 @@ export function SearchBox({
         })),
       ...(visibleCameras ?? cameras ?? [])
         .filter((camera) => matches(camera.code))
-        .map((camera) => ({
+        .map<EquipmentSuggestion>((camera) => ({
           code: camera.code,
           location: camera.location,
           origin: getCameraOrigin(camera.sistemaOrigem),
@@ -207,6 +209,29 @@ export function SearchBox({
     }
   }, [address, debouncedAddress, hasEquipmentSuggestions])
 
+  function selectEquipment(equipment: EquipmentSuggestion) {
+    setValue('address', equipment.code)
+    setViewport({
+      zoom: 18,
+      longitude: equipment.position[0],
+      latitude: equipment.position[1],
+    })
+    setAddressMarker(null)
+    setIsVisible(false)
+    setOpenSuggestions(false)
+    if (equipment.type === 'LPR') {
+      useMapStore
+        .getState()
+        .setRadarInfoMode(equipment.equipment as CollectionPoint)
+      setSelectedCamera(null)
+    } else {
+      selectCamera(equipment.equipment as Camera, () => {
+        setSelectedRadar(null)
+        useMapStore.getState().setRadarInfoMode(null)
+      })
+    }
+  }
+
   return (
     <Card
       className={cn(
@@ -216,7 +241,9 @@ export function SearchBox({
     >
       <form
         onSubmit={handleSubmit((values) => {
-          if (hasEquipmentSuggestions) {
+          if (equipmentSuggestions.length === 1) {
+            selectEquipment(equipmentSuggestions[0])
+          } else if (hasEquipmentSuggestions) {
             setOpenSuggestions(true)
           } else {
             onSubmit?.(values)
@@ -273,30 +300,7 @@ export function SearchBox({
                   type="button"
                   className="flex w-full flex-col rounded-lg p-2 text-left hover:bg-accent focus:bg-accent"
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    setValue('address', equipment.code)
-                    setViewport({
-                      zoom: 18,
-                      longitude: equipment.position[0],
-                      latitude: equipment.position[1],
-                    })
-                    setAddressMarker(null)
-                    setIsVisible(false)
-                    setOpenSuggestions(false)
-                    if (equipment.type === 'LPR') {
-                      useMapStore
-                        .getState()
-                        .setRadarInfoMode(
-                          equipment.equipment as CollectionPoint,
-                        )
-                      setSelectedRadar(null)
-                    } else {
-                      selectCamera(equipment.equipment as Camera, () => {
-                        setSelectedRadar(null)
-                        useMapStore.getState().setRadarInfoMode(null)
-                      })
-                    }
-                  }}
+                  onClick={() => selectEquipment(equipment)}
                 >
                   <span className="font-medium">
                     {equipment.code} · {equipment.type} · {equipment.origin}

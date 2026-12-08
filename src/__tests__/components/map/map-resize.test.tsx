@@ -43,7 +43,6 @@ jest.mock('@/hooks/maps/use-map-state', () => ({
 jest.mock('@/hooks/maps/use-map-layers', () => ({
   useMapLayers: () => ({ mapLayers: [], pointSources: [] }),
 }))
-jest.mock('@/hooks/maps/use-map-search', () => ({ useMapSearch: () => ({}) }))
 jest.mock('@/hooks/maps/use-mouse-interactions', () => ({
   useMouseInteractions: () => ({}),
 }))

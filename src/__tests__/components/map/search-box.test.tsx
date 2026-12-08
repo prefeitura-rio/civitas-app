@@ -46,6 +46,7 @@ describe('SearchBox', () => {
   const mockSetIsVisible = jest.fn()
   const mockSetViewport = jest.fn()
   const mockSetSelectedRadar = jest.fn()
+  const mockSetSelectedCamera = jest.fn()
   const mockSelectCamera = jest.fn()
   const defaultPlaceholder = 'Pesquise um endereço, equipamento ou coordenadas'
 
@@ -198,13 +199,12 @@ describe('SearchBox', () => {
 
   it.each([1, 2])(
     'lists all %i equipment matches and opens the chosen location',
-    async (count) => {
+    (count) => {
       const radars = Array.from({ length: count }, (_, index) => ({
         ...equipment,
         company: index === 0 ? 'CETRIO' : 'CIVITAS',
         latitude: equipment.latitude + index / 100,
       }))
-      const onSubmit = jest.fn()
       render(
         <SearchBox
           isVisible={false}
@@ -212,9 +212,9 @@ describe('SearchBox', () => {
           setIsVisible={mockSetIsVisible}
           setViewport={mockSetViewport}
           setSelectedRadar={mockSetSelectedRadar}
+          setSelectedCamera={mockSetSelectedCamera}
           selectCamera={mockSelectCamera}
           radars={radars}
-          onSubmit={onSubmit}
         />,
         { wrapper: createWrapper },
       )
@@ -224,9 +224,6 @@ describe('SearchBox', () => {
       expect(screen.getByText(`Equipamentos (${count})`)).toBeVisible()
       const options = screen.getAllByRole('button')
       expect(options).toHaveLength(count)
-      fireEvent.submit(input.closest('form')!)
-      await waitFor(() => expect(onSubmit).not.toHaveBeenCalled())
-      expect(mockSetViewport).not.toHaveBeenCalled()
       fireEvent.click(options[count - 1])
       expect(mockSetViewport).toHaveBeenCalledWith({
         zoom: 18,
@@ -238,11 +235,95 @@ describe('SearchBox', () => {
       expect(mockSetAddressMarker).toHaveBeenCalledTimes(1)
       expect(mockSetIsVisible).toHaveBeenCalledWith(false)
       expect(mockSetRadarInfoMode).toHaveBeenCalledWith(radars[count - 1])
-      expect(mockSetSelectedRadar).toHaveBeenCalledWith(null)
-      expect(mockSelectCamera).not.toHaveBeenCalled()
+      expect(mockSetSelectedCamera).toHaveBeenCalledWith(null)
       expect(mockSelectCamera).not.toHaveBeenCalled()
       fireEvent.change(input, { target: { value: '2573' } })
       expect(screen.getByText(`Equipamentos (${count})`)).toBeVisible()
+    },
+  )
+
+  it.each(['LPR', 'camera', 'both', 'multiple LPRs'])(
+    'handles Enter with %s matches without choosing an ambiguous result',
+    async (matches) => {
+      const camera: Camera = {
+        code: '2573',
+        location: 'Câmera da avenida',
+        latitude: -22.95,
+        longitude: -43.25,
+        zone: '',
+        streamingUrl: '',
+        sistemaOrigem: 'TIXI',
+      }
+      const radars =
+        matches === 'camera'
+          ? []
+          : matches === 'multiple LPRs'
+            ? [equipment, { ...equipment, company: 'CIVITAS' }]
+            : [equipment]
+      const cameras = matches === 'camera' || matches === 'both' ? [camera] : []
+      const onSubmit = jest.fn()
+      const user = userEvent.setup()
+      render(
+        <SearchBox
+          isVisible={false}
+          setAddressMarker={mockSetAddressMarker}
+          setIsVisible={mockSetIsVisible}
+          setViewport={mockSetViewport}
+          setSelectedRadar={mockSetSelectedRadar}
+          setSelectedCamera={mockSetSelectedCamera}
+          selectCamera={mockSelectCamera}
+          radars={radars}
+          cameras={cameras}
+          onSubmit={onSubmit}
+        />,
+        { wrapper: createWrapper },
+      )
+      const input = screen.getByPlaceholderText(defaultPlaceholder)
+      await user.type(input, '2573')
+      await user.keyboard('{Enter}')
+
+      expect(onSubmit).not.toHaveBeenCalled()
+      if (matches === 'both' || matches === 'multiple LPRs') {
+        expect(mockSetViewport).not.toHaveBeenCalled()
+        expect(mockSetRadarInfoMode).not.toHaveBeenCalled()
+        expect(mockSelectCamera).not.toHaveBeenCalled()
+        expect(mockSetSelectedCamera).not.toHaveBeenCalled()
+        expect(mockSetSelectedRadar).not.toHaveBeenCalled()
+        expect(
+          screen.getByRole('group', { name: 'Equipamentos encontrados' })
+            .parentElement,
+        ).not.toHaveClass('hidden')
+        expect(screen.getByText('Equipamentos (2)')).toBeVisible()
+      } else {
+        const target = matches === 'LPR' ? equipment : camera
+        expect(mockSetViewport).toHaveBeenCalledWith({
+          zoom: 18,
+          longitude: target.longitude,
+          latitude: target.latitude,
+        })
+        expect(mockSetAddressMarker).toHaveBeenCalledWith(null)
+        expect(mockSetIsVisible).toHaveBeenCalledWith(false)
+        expect(
+          screen.getByRole('group', {
+            name: 'Equipamentos encontrados',
+            hidden: true,
+          }).parentElement,
+        ).toHaveClass('hidden')
+        if (matches === 'LPR') {
+          expect(mockSetRadarInfoMode).toHaveBeenCalledWith(equipment)
+          expect(mockSetSelectedCamera).toHaveBeenCalledWith(null)
+          expect(mockSelectCamera).not.toHaveBeenCalled()
+        } else {
+          expect(mockSelectCamera).toHaveBeenCalledWith(
+            camera,
+            expect.any(Function),
+          )
+          const clearRadar = mockSelectCamera.mock.calls[0][1]
+          clearRadar()
+          expect(mockSetSelectedRadar).toHaveBeenCalledWith(null)
+          expect(mockSetRadarInfoMode).toHaveBeenCalledWith(null)
+        }
+      }
     },
   )
 
