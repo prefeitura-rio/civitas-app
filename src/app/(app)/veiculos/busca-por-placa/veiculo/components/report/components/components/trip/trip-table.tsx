@@ -154,6 +154,11 @@ export function TripTable({ points, caption }: TripTableProps) {
               </View>
               <View style={styles.location}>
                 <Text>{`${location}, ${district}; Sentido: ${direction}`}</Text>
+                {item.possibleStay && (
+                  <Text style={{ color: '#087C9E', fontSize: 9, marginTop: 3 }}>
+                    {`Possivelmente parado: ${item.stayDetectionCount ?? 1} detecções consecutivas no mesmo local`}
+                  </Text>
+                )}
               </View>
               <View style={styles.latitude}>
                 <Text>

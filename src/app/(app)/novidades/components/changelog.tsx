@@ -19,6 +19,56 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
+    title: '8 de Dezembro de 2026',
+    subCards: [
+      {
+        tag: 'Adicionado',
+        title: 'Possivelmente parado',
+        content: (
+          <>
+            <p>
+              Leituras consecutivas da mesma placa no mesmo local ou em pontos
+              próximos agora recebem uma indicação de veículo possivelmente
+              parado.
+            </p>
+            <h4>Busca por Placa</h4>
+            <p>
+              No ponto de detecção, a indicação{' '}
+              <strong>Possivelmente parado</strong> mostra a quantidade de
+              detecções; ao passar o cursor, também é possível consultar a
+              duração em minutos.
+            </p>
+            <p>Na lista de detecções da viagem:</p>
+            <ul>
+              <li>
+                <strong>Bolinha cinza:</strong> marca o início ou o fim da
+                sequência de detecções do veículo possivelmente parado.
+              </li>
+              <li>
+                <strong>Linha cinza pontilhada:</strong> liga esses dois
+                registros. As leituras intermediárias entram na contagem, sem
+                aparecer como pontos individuais.
+              </li>
+              <li>
+                <strong>Linha azul contínua:</strong> liga as demais detecções
+                da viagem, antes ou depois dessa sequência.
+              </li>
+            </ul>
+            <h4>Busca por Radar</h4>
+            <p>
+              A coluna <strong>Possivelmente parado até</strong> mostra a data e
+              o horário da última leitura da sequência e o total de detecções.
+            </p>
+            <p>
+              A indicação se baseia nas leituras da placa e não confirma que o
+              veículo ficou parado ou estacionado durante todo o intervalo.
+            </p>
+          </>
+        ),
+      },
+    ],
+  },
+  {
     title: '1 de Dezembro de 2026',
     subCards: [
       {

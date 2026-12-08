@@ -3,6 +3,8 @@ import '@/utils/string-extensions'
 import { StyleSheet, Text, View } from '@react-pdf/renderer'
 import { formatDate } from 'date-fns'
 
+import { ReportPossibleStayDescription } from '@/app/(app)/veiculos/busca-por-radar/components/report-possible-stay-description'
+
 interface RadarReportCoverProps {
   radarIds: string[]
   location: string
@@ -10,7 +12,7 @@ interface RadarReportCoverProps {
   longitude: number
   fromDate: Date
   toDate: Date
-  totalDetections: number
+  totalPlates: number
   colors?: string[]
   brandModels?: string[]
   plate?: string
@@ -38,7 +40,7 @@ export function RadarReportCover({
   location,
   fromDate,
   toDate,
-  totalDetections,
+  totalPlates,
   brandModels,
   colors,
   plate,
@@ -66,7 +68,7 @@ export function RadarReportCover({
     },
     {
       label: 'Total de placas detectadas:',
-      value: totalDetections,
+      value: totalPlates,
     },
     {
       label: 'Equipamentos:',
@@ -84,6 +86,7 @@ export function RadarReportCover({
 
   return (
     <View style={styles.container}>
+      <ReportPossibleStayDescription />
       {commons.map(
         (item, index) =>
           (item === undefined || item === null || item.value !== '') && (

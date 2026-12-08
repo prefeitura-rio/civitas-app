@@ -285,6 +285,27 @@ export function DownloadReportDialog() {
                           getValue: ({ point }: TripsCsvColumnContext) =>
                             point.cloneAlert ? 'Sim' : 'Não',
                         },
+                        {
+                          header: 'Possivelmente parado',
+                          getValue: ({ point }: TripsCsvColumnContext) =>
+                            point.possibleStayToNext
+                              ? `Possivelmente parado: ${point.stayDetectionCount ?? 1} detecções consecutivas no mesmo local`
+                              : 'Não',
+                        },
+                        {
+                          header: 'Detecções na possível permanência',
+                          getValue: ({ point }: TripsCsvColumnContext) =>
+                            point.possibleStayToNext
+                              ? (point.stayDetectionCount ?? null)
+                              : null,
+                        },
+                        {
+                          header: 'Duração da possível permanência (min)',
+                          getValue: ({ point }: TripsCsvColumnContext) =>
+                            point.possibleStayToNext
+                              ? (point.stayDurationMinutes ?? null)
+                              : null,
+                        },
                       ] as const
                       const tripsCsvHeaders = tripsCsvColumns.map(
                         (column) => column.header,
