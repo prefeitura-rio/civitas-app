@@ -73,15 +73,18 @@ describe('ServiceUnavailableScreen', () => {
     expect(
       screen.getByRole('button', { name: 'Tentar novamente' }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 10s...'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 10s...',
+      'Serviço temporariamente indisponível. Reconexão automática ativada.',
     )
     expect(
       screen.getByText('Copyright © CIVITAS Rio 2026'),
     ).toBeInTheDocument()
   })
 
-  it('calls router.refresh() when clicking "Tentar novamente"', () => {
+  it('calls router.refresh() when clicking "Tentar novamente" and announces retry milestone', () => {
     jest.useFakeTimers()
 
     render(<ServiceUnavailableScreen />)
@@ -89,9 +92,12 @@ describe('ServiceUnavailableScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(mockRefresh).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Tentando reconectar ao servidor (tentativa 1).',
+    )
   })
 
-  it('auto-reconnects following [10, 15, 30]s schedule and stays capped at 30s', () => {
+  it('auto-reconnects following [10, 15, 30]s schedule, stays capped at 30s, and keeps aria-live quiet on per-second ticks', () => {
     jest.useFakeTimers()
 
     render(<ServiceUnavailableScreen />)
@@ -100,41 +106,47 @@ describe('ServiceUnavailableScreen', () => {
       jest.advanceTimersByTime(9_000)
     })
     expect(mockRefresh).not.toHaveBeenCalled()
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 1s...'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 1s...',
+      'Serviço temporariamente indisponível. Reconexão automática ativada.',
     )
 
     act(() => {
       jest.advanceTimersByTime(1_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 15s...'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 15s...',
+      'Tentando reconectar ao servidor (tentativa 1).',
     )
 
     act(() => {
       jest.advanceTimersByTime(15_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 30s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 30s...'),
+    ).toBeInTheDocument()
 
     act(() => {
       jest.advanceTimersByTime(30_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(3)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 30s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 30s...'),
+    ).toBeInTheDocument()
 
     act(() => {
       jest.advanceTimersByTime(30_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(4)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 30s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 30s...'),
+    ).toBeInTheDocument()
   })
 
   it('pauses countdown while document.hidden is true and resumes on visibilitychange', () => {
@@ -145,9 +157,9 @@ describe('ServiceUnavailableScreen', () => {
     act(() => {
       jest.advanceTimersByTime(3_000)
     })
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 7s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 7s...'),
+    ).toBeInTheDocument()
 
     setDocumentHidden(true)
     act(() => {
@@ -158,9 +170,9 @@ describe('ServiceUnavailableScreen', () => {
       jest.advanceTimersByTime(15_000)
     })
     expect(mockRefresh).not.toHaveBeenCalled()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 7s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 7s...'),
+    ).toBeInTheDocument()
 
     setDocumentHidden(false)
     act(() => {
@@ -171,17 +183,17 @@ describe('ServiceUnavailableScreen', () => {
       jest.advanceTimersByTime(6_000)
     })
     expect(mockRefresh).not.toHaveBeenCalled()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 1s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 1s...'),
+    ).toBeInTheDocument()
 
     act(() => {
       jest.advanceTimersByTime(1_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 15s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 15s...'),
+    ).toBeInTheDocument()
   })
 
   it('starts paused when document.hidden is true on mount and resumes on visibilitychange', () => {
@@ -194,9 +206,9 @@ describe('ServiceUnavailableScreen', () => {
       jest.advanceTimersByTime(15_000)
     })
     expect(mockRefresh).not.toHaveBeenCalled()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 10s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 10s...'),
+    ).toBeInTheDocument()
 
     setDocumentHidden(false)
     act(() => {
@@ -207,9 +219,9 @@ describe('ServiceUnavailableScreen', () => {
       jest.advanceTimersByTime(10_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 15s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 15s...'),
+    ).toBeInTheDocument()
   })
 
   it('resets countdown and restarts timer on manual retry without firing double refreshes', () => {
@@ -220,31 +232,31 @@ describe('ServiceUnavailableScreen', () => {
     act(() => {
       jest.advanceTimersByTime(9_500)
     })
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 1s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 1s...'),
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(mockRefresh).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 10s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 10s...'),
+    ).toBeInTheDocument()
 
     act(() => {
       jest.advanceTimersByTime(1_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 9s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 9s...'),
+    ).toBeInTheDocument()
 
     act(() => {
       jest.advanceTimersByTime(9_000)
     })
     expect(mockRefresh).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tentando reconectar automaticamente em 15s...',
-    )
+    expect(
+      screen.getByText('Tentando reconectar automaticamente em 15s...'),
+    ).toBeInTheDocument()
   })
 
   it('clears timer on unmount so no refresh fires after unmounting', () => {

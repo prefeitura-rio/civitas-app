@@ -188,6 +188,13 @@ export async function acceptTermsAction(
     return unauthorizedResult(acceptErrorCode)
   }
 
+  if (isTransientUpstreamStatus(response.status)) {
+    if (result.refreshed) {
+      persistSessionCookies(result.session)
+    }
+    return serviceUnavailableResult()
+  }
+
   persistSessionCookies(result.session)
 
   if (response.status === 404) {
@@ -225,10 +232,6 @@ export async function acceptTermsAction(
       message:
         'Uma nova versão do Termo de Uso foi publicada. Releia o documento atualizado para continuar.',
     }
-  }
-
-  if (isTransientUpstreamStatus(response.status)) {
-    return serviceUnavailableResult()
   }
 
   if (!response.ok) {
