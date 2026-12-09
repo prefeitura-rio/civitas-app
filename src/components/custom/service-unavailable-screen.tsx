@@ -111,11 +111,8 @@ export function ServiceUnavailableScreen(): JSX.Element {
         </h1>
 
         <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-          A CIVITAS está passando por uma breve instabilidade.{' '}
-          <strong className="font-semibold text-foreground">
-            Sua sessão continua ativa
-          </strong>{' '}
-          — você não precisará fazer login novamente.
+          A CIVITAS está passando por uma breve instabilidade. Estamos
+          trabalhando para que tudo volte ao normal o mais rápido possível.
         </p>
 
         <Button type="button" onClick={handleRetry} className="mt-6 gap-2">

@@ -62,7 +62,11 @@ describe('ServiceUnavailableScreen', () => {
         name: 'Serviço temporariamente indisponível',
       }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Sua sessão continua ativa/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Estamos trabalhando para que tudo volte ao normal o mais rápido possível\./,
+      ),
+    ).toBeInTheDocument()
     expect(
       screen.getByText(/A CIVITAS está passando por uma breve instabilidade\./),
     ).toBeInTheDocument()
