@@ -1,6 +1,10 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 
 import { SessionActivityTracker } from '@/components/custom/session-activity-tracker'
+import {
+  getApiOutageSnapshot,
+  resetApiOutageStore,
+} from '@/lib/api-outage-store'
 import { redirectToSignIn } from '@/lib/session-redirect'
 
 jest.mock('@/lib/session-redirect', () => ({ redirectToSignIn: jest.fn() }))
@@ -18,9 +22,14 @@ function mockTouch(status: number, body: unknown) {
 }
 
 describe('SessionActivityTracker', () => {
+  beforeEach(() => {
+    resetApiOutageStore()
+  })
+
   afterEach(() => {
     jest.useRealTimers()
     global.fetch = originalFetch
+    resetApiOutageStore()
     jest.clearAllMocks()
   })
 
@@ -77,6 +86,10 @@ describe('SessionActivityTracker', () => {
 
     expect(mock).toHaveBeenCalledTimes(1)
     expect(redirectToSignIn).not.toHaveBeenCalled()
+    expect(getApiOutageSnapshot()).toEqual({
+      isOutageActive: true,
+      isDismissed: false,
+    })
 
     await act(async () => {
       jest.advanceTimersByTime(20_000)
@@ -98,6 +111,10 @@ describe('SessionActivityTracker', () => {
       expect.objectContaining({ method: 'POST' }),
     )
     expect(redirectToSignIn).not.toHaveBeenCalled()
+    expect(getApiOutageSnapshot()).toEqual({
+      isOutageActive: false,
+      isDismissed: false,
+    })
   })
 
   it('não desloga em erro de rede e retenta após cooldown curto de 30s na próxima interação', async () => {
@@ -122,6 +139,7 @@ describe('SessionActivityTracker', () => {
 
     expect(mock).toHaveBeenCalledTimes(1)
     expect(redirectToSignIn).not.toHaveBeenCalled()
+    expect(getApiOutageSnapshot().isOutageActive).toBe(true)
 
     await act(async () => {
       jest.advanceTimersByTime(20_000)
@@ -139,6 +157,7 @@ describe('SessionActivityTracker', () => {
     })
     expect(mock).toHaveBeenCalledTimes(2)
     expect(redirectToSignIn).not.toHaveBeenCalled()
+    expect(getApiOutageSnapshot().isOutageActive).toBe(false)
   })
 
   it('mantém o intervalo de 5 minutos após um touch bem-sucedido', async () => {

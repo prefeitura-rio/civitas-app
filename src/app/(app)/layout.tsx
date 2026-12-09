@@ -7,6 +7,7 @@ import {
   isValidSession,
   validateAndRefreshSession,
 } from '@/auth/session'
+import { ApiOutageBanner } from '@/components/custom/api-outage-banner'
 import { ServiceUnavailableScreen } from '@/components/custom/service-unavailable-screen'
 import { SessionActivityTracker } from '@/components/custom/session-activity-tracker'
 import { InstitutionAuthoritiesContextProvider } from '@/contexts/institution-authorities-context'
@@ -84,7 +85,10 @@ export default async function AppLayout({
                   initialTicketModulePermissions={ticketPermissionsFromCookie}
                   hasActiveTerms={terms !== null}
                 />
-                <ImpersonationShell>{children}</ImpersonationShell>
+                <ImpersonationShell>
+                  {children}
+                  <ApiOutageBanner />
+                </ImpersonationShell>
               </div>
             </MonitoredPlatesContextProvider>
           </OperationsContextProvider>

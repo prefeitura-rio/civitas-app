@@ -2,8 +2,11 @@
  * Guard do app no servidor. Uma sessão que o civitas-api recusa precisa terminar em /api/auth/session-expired (que
  * apaga o cookie): um redirect direto para /auth/sign-in volta para / pelo layout de /auth e fica em loop.
  */
+import React from 'react'
+
 import AppLayout from '@/app/(app)/layout'
 import { buildSessionFromTokenResponse, serializeSession } from '@/auth/session'
+import { ApiOutageBanner } from '@/components/custom/api-outage-banner'
 import { ServiceUnavailableScreen } from '@/components/custom/service-unavailable-screen'
 
 let sessionCookie: string | undefined
@@ -23,6 +26,9 @@ jest.mock('next/navigation', () => ({
   },
 }))
 
+jest.mock('@/components/custom/api-outage-banner', () => ({
+  ApiOutageBanner: () => null,
+}))
 jest.mock('@/components/custom/session-activity-tracker', () => ({
   SessionActivityTracker: () => null,
 }))
@@ -113,6 +119,27 @@ function renderLayout() {
   return AppLayout({ children: null })
 }
 
+function containsElementType(
+  node: React.ReactNode,
+  targetType: unknown,
+): boolean {
+  let found = false
+  React.Children.forEach(node, (child) => {
+    if (found || !React.isValidElement(child)) {
+      return
+    }
+    if (child.type === targetType) {
+      found = true
+      return
+    }
+    const props = child.props as { children?: React.ReactNode } | undefined
+    if (props?.children && containsElementType(props.children, targetType)) {
+      found = true
+    }
+  })
+  return found
+}
+
 describe('AppLayout', () => {
   beforeEach(() => {
     jest.useFakeTimers()
@@ -198,5 +225,14 @@ describe('AppLayout', () => {
     await expect(renderLayout()).rejects.toThrow(
       'NEXT_REDIRECT /api/auth/session-expired',
     )
+  })
+
+  it('monta ApiOutageBanner dentro do layout autenticado quando sessão e termos são válidos', async () => {
+    sessionCookie = sealSession(3600)
+    mockApi({ validToken: 'old-token', refresh: 'ok' })
+
+    const element = await renderLayout()
+
+    expect(containsElementType(element, ApiOutageBanner)).toBe(true)
   })
 })

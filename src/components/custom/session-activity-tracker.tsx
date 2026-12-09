@@ -2,6 +2,11 @@
 
 import { useEffect } from 'react'
 
+import {
+  isTransientHttpStatus,
+  reportApiOutage,
+  reportApiRecovered,
+} from '@/lib/api-outage-store'
 import { readResponseErrorCode } from '@/lib/auth-session-end'
 import { redirectToSignIn } from '@/lib/session-redirect'
 
@@ -34,10 +39,18 @@ export function SessionActivityTracker() {
           return
         }
 
-        if (!response.ok) {
-          nextAllowedTouchAt = Date.now() + RETRY_COOLDOWN_MS
+        if (response.ok) {
+          reportApiRecovered()
+          return
         }
+
+        if (isTransientHttpStatus(response.status)) {
+          reportApiOutage()
+        }
+
+        nextAllowedTouchAt = Date.now() + RETRY_COOLDOWN_MS
       } catch {
+        reportApiOutage()
         nextAllowedTouchAt = Date.now() + RETRY_COOLDOWN_MS
       }
     }
