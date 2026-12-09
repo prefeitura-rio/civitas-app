@@ -170,13 +170,23 @@ export function useClusteredMapLayers(
           ? layer.id.slice(0, -'-right-click-highlight'.length)
           : null
         if (highlightedLayerId && sourceById.has(highlightedLayerId)) {
-          const visiblePoints = new Set(
-            pointDataByLayer.get(highlightedLayerId),
-          )
+          const highlightData: unknown[] = Array.isArray(layer.props.data)
+            ? layer.props.data
+            : []
+          const visibleList = pointDataByLayer.get(highlightedLayerId)
+          if (highlightData.length === 0 || !visibleList?.length) {
+            return layer.clone({ data: [] })
+          }
+          if (highlightData.length <= 4) {
+            return layer.clone({
+              data: highlightData.filter((point) =>
+                visibleList.includes(point),
+              ),
+            })
+          }
+          const visiblePoints = new Set(visibleList)
           return layer.clone({
-            data: (layer.props.data as unknown[]).filter((point) =>
-              visiblePoints.has(point),
-            ),
+            data: highlightData.filter((point) => visiblePoints.has(point)),
           })
         }
 

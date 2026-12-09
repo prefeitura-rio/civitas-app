@@ -121,9 +121,17 @@ export function useCamera(): UseCamera {
 
   const inspectedCamera = useMemo(() => {
     if (!selectedObject) return null
-    const matching = (data ?? EMPTY_CAMERAS).find(
-      (item) => item.code === selectedObject.code,
+    if (data?.includes(selectedObject)) return selectedObject
+    const cameras = data ?? EMPTY_CAMERAS
+    const exactMatch = cameras.find(
+      (item) =>
+        item.code === selectedObject.code &&
+        item.sistemaOrigem === selectedObject.sistemaOrigem &&
+        item.latitude === selectedObject.latitude &&
+        item.longitude === selectedObject.longitude,
     )
+    if (exactMatch) return exactMatch
+    const matching = cameras.find((item) => item.code === selectedObject.code)
     return matching ?? selectedObject
   }, [data, selectedObject])
 

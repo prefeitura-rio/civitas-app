@@ -179,6 +179,15 @@ export function useRadarLayer(
 
   const inspectedRadar = useMemo(() => {
     if (!radarInfoMode) return null
+    if (data?.includes(radarInfoMode)) return radarInfoMode
+    const exactMatch = data?.find(
+      (item) =>
+        item.cetRioCode === radarInfoMode.cetRioCode &&
+        item.company === radarInfoMode.company &&
+        item.latitude === radarInfoMode.latitude &&
+        item.longitude === radarInfoMode.longitude,
+    )
+    if (exactMatch) return exactMatch
     const matching = data?.find(
       (item) => item.cetRioCode === radarInfoMode.cetRioCode,
     )

@@ -290,6 +290,95 @@ describe('useClusteredMapLayers with explicit sources', () => {
     },
   )
 
+  it('guards against non-array data on right-click highlight layers', () => {
+    const prepared = source()
+    const ringId = `${POINT_LAYER_IDS.radars}-right-click-highlight`
+    const iterableRing = new IconLayer({
+      id: ringId,
+      data: new Set([records[0]]) as unknown as unknown[],
+    })
+    const nullDataRing = {
+      id: ringId,
+      props: { data: null },
+      clone: (next: Record<string, unknown>) => ({
+        id: ringId,
+        props: { data: next.data },
+      }),
+    } as unknown as Layer
+    const undefinedDataRing = {
+      id: ringId,
+      props: { data: undefined },
+      clone: (next: Record<string, unknown>) => ({
+        id: ringId,
+        props: { data: next.data },
+      }),
+    } as unknown as Layer
+
+    const { result, rerender } = renderHook(
+      ({ ringLayer }: { ringLayer: Layer }) =>
+        useClusteredMapLayers(
+          [ringLayer, layer(prepared.layerId)],
+          [prepared],
+          { ...viewport, zoom: 17 },
+          size,
+          setViewport,
+        ),
+      { initialProps: { ringLayer: iterableRing as Layer } },
+    )
+
+    expect(findLayer(result.current.layers, ringId).props.data).toEqual([])
+
+    rerender({ ringLayer: nullDataRing })
+    expect(findLayer(result.current.layers, ringId).props.data).toEqual([])
+
+    rerender({ ringLayer: undefinedDataRing })
+    expect(findLayer(result.current.layers, ringId).props.data).toEqual([])
+  })
+
+  it('filters highlight layers with more than four points against visible leaf data', () => {
+    const isolatedA = {
+      uid: 'ISO-A',
+      coords: [-43.17, -22.88] as [number, number],
+      provider: 'CIVITAS',
+    }
+    const isolatedB = {
+      uid: 'ISO-B',
+      coords: [-43.15, -22.86] as [number, number],
+      provider: 'GABRIEL',
+    }
+    const extra = {
+      uid: 'EXTRA',
+      coords: [-43.19, -22.91] as [number, number],
+      provider: 'CIVITAS',
+    }
+    const allPoints = [...records, isolatedA, isolatedB, extra]
+    const prepared = {
+      ...preparePointSource(POINT_LAYER_IDS.radars, allPoints, adapter),
+      visible: true,
+    }
+    const ringId = `${POINT_LAYER_IDS.radars}-right-click-highlight`
+    const largeHighlightLayer = new IconLayer({
+      id: ringId,
+      data: allPoints,
+    })
+
+    const { result } = renderHook(() =>
+      useClusteredMapLayers(
+        [largeHighlightLayer, layer(prepared.layerId)],
+        [prepared],
+        { ...viewport, zoom: 12 },
+        size,
+        setViewport,
+      ),
+    )
+
+    expect(findLayer(result.current.layers, ringId).props.data).toEqual([
+      isolatedA,
+      isolatedB,
+      extra,
+    ])
+  })
+
   it('prepares no additional indexes when only layer presentation changes', () => {
     const prepared = source()
     const { rerender } = renderHook(

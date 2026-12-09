@@ -7,6 +7,15 @@ import { SearchBox } from '@/app/(app)/veiculos/components/map/components/search
 import { getPlaces } from '@/http/mapbox/get-places'
 import { getReversePlaces } from '@/http/mapbox/get-reverse-places'
 import type { Camera, CollectionPoint } from '@/models/entities'
+import { getCoincidentPointOffsets } from '@/utils/coincident-point-offsets'
+
+jest.mock('@/utils/coincident-point-offsets', () => {
+  const actual = jest.requireActual('@/utils/coincident-point-offsets')
+  return {
+    ...actual,
+    getCoincidentPointOffsets: jest.fn(actual.getCoincidentPointOffsets),
+  }
+})
 
 jest.mock('@/http/mapbox/get-places', () => ({
   getPlaces: jest.fn(),
@@ -32,6 +41,8 @@ describe('SearchBox', () => {
   const mockSetSelectedCamera = jest.fn()
   const mockSelectCamera = jest.fn()
   const defaultPlaceholder = 'Pesquise um endereço, equipamento ou coordenadas'
+  const addressOnlyPlaceholder =
+    'Pesquise um endereço ou coordenadas (ex: -22.808889, -43.413889)'
 
   beforeEach(() => {
     queryClient = new QueryClient({
@@ -43,6 +54,8 @@ describe('SearchBox', () => {
     })
 
     jest.clearAllMocks()
+    mockGetPlaces.mockReset()
+    jest.mocked(getReversePlaces).mockReset()
     mockSetRadarInfoMode.mockClear()
   })
 
@@ -114,7 +127,7 @@ describe('SearchBox', () => {
       { wrapper: createWrapper },
     )
     try {
-      const input = screen.getByPlaceholderText(defaultPlaceholder)
+      const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
       fireEvent.focus(input)
       fireEvent.change(input, { target: { value: 'Rua' } })
       act(() => jest.advanceTimersByTime(200))
@@ -127,7 +140,10 @@ describe('SearchBox', () => {
         jest.advanceTimersByTime(1)
       })
       expect(mockGetPlaces).toHaveBeenCalledTimes(1)
-      expect(mockGetPlaces).toHaveBeenCalledWith('Rua da Assembleia')
+      expect(mockGetPlaces).toHaveBeenCalledWith(
+        'Rua da Assembleia',
+        expect.any(AbortSignal),
+      )
       expect(
         screen.getByText(mockSuggestions[0].properties!.full_address),
       ).toBeVisible()
@@ -168,7 +184,7 @@ describe('SearchBox', () => {
     rerender(<SearchBox {...props} visibleRadars={[equipment]} />)
     expect(screen.getByText('Equipamentos (1)')).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: /CIVITAS/ }),
+      screen.queryByRole('option', { name: /CIVITAS/ }),
     ).not.toBeInTheDocument()
     rerender(<SearchBox {...props} visibleRadars={[]} />)
     expect(
@@ -202,7 +218,7 @@ describe('SearchBox', () => {
       fireEvent.focus(input)
       fireEvent.change(input, { target: { value: '2573' } })
       expect(screen.getByText(`Equipamentos (${count})`)).toBeVisible()
-      const options = screen.getAllByRole('button')
+      const options = screen.getAllByRole('option')
       expect(options).toHaveLength(count)
       fireEvent.click(options[count - 1])
       expect(mockSetViewport).toHaveBeenCalledWith({
@@ -360,29 +376,29 @@ describe('SearchBox', () => {
       expect(screen.getByText('Equipamentos (1)')).toBeVisible()
       expect(screen.getByText('0003 · LPR · CETRIO')).toBeVisible()
       expect(
-        screen.queryByRole('button', { name: /123/ }),
+        screen.queryByRole('option', { name: /123/ }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /00023/ }),
+        screen.queryByRole('option', { name: /00023/ }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /2239/ }),
+        screen.queryByRole('option', { name: /2239/ }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /0002031/ }),
+        screen.queryByRole('option', { name: /0002031/ }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /0002238/ }),
+        screen.queryByRole('option', { name: /0002238/ }),
       ).not.toBeInTheDocument()
 
       fireEvent.change(input, { target: { value: '0023' } })
       expect(screen.getByText('Equipamentos (1)')).toBeVisible()
       expect(screen.getByText('00023 · LPR · CETRIO')).toBeVisible()
       expect(
-        screen.queryByRole('button', { name: /123/ }),
+        screen.queryByRole('option', { name: /123/ }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /0003/ }),
+        screen.queryByRole('option', { name: /0003/ }),
       ).not.toBeInTheDocument()
     },
   )
@@ -415,7 +431,7 @@ describe('SearchBox', () => {
     fireEvent.change(input, { target: { value: '2573' } })
     expect(screen.getByText('Equipamentos (2)')).toBeVisible()
     fireEvent.click(
-      screen.getByRole('button', { name: /2573 · Câmera · TIXI/ }),
+      screen.getByRole('option', { name: /2573 · Câmera · TIXI/ }),
     )
     expect(mockSetViewport).toHaveBeenCalledWith({
       zoom: 18,
@@ -450,7 +466,7 @@ describe('SearchBox', () => {
       />,
       { wrapper: createWrapper },
     )
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: 'Endereço' } })
     expect(
@@ -458,8 +474,11 @@ describe('SearchBox', () => {
     ).toBeVisible()
     const outsideAddress = await screen.findByText('Endereço em Nilópolis')
     expect(outsideAddress).toBeVisible()
-    expect(mockGetPlaces).toHaveBeenCalledWith('Endereço')
-    fireEvent.mouseDown(outsideAddress)
+    expect(mockGetPlaces).toHaveBeenCalledWith(
+      'Endereço',
+      expect.any(AbortSignal),
+    )
+    fireEvent.click(outsideAddress)
     expect(mockSetAddressMarker).toHaveBeenCalledWith({
       longitude: -43.413889,
       latitude: -22.808889,
@@ -490,17 +509,21 @@ describe('SearchBox', () => {
       />,
       { wrapper: createWrapper },
     )
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: `${latitude}, ${longitude}` } })
-    fireEvent.mouseDown(
+    fireEvent.click(
       await screen.findByText(mockSuggestions[0].properties!.full_address),
     )
     expect(mockSetAddressMarker).toHaveBeenCalledWith({
       longitude,
       latitude,
     })
-    expect(getReversePlaces).toHaveBeenCalledWith(latitude, longitude)
+    expect(getReversePlaces).toHaveBeenCalledWith(
+      latitude,
+      longitude,
+      expect.any(AbortSignal),
+    )
     expect(mockSetViewport).toHaveBeenCalledWith({
       zoom: 14.15,
       longitude,
@@ -542,7 +565,7 @@ describe('SearchBox', () => {
       { wrapper: createWrapper },
     )
 
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
 
     // Foca no input para abrir as sugestões
     fireEvent.focus(input)
@@ -584,7 +607,7 @@ describe('SearchBox', () => {
       { wrapper: createWrapper },
     )
 
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
 
     // Foca no input para abrir as sugestões
     fireEvent.focus(input)
@@ -596,7 +619,7 @@ describe('SearchBox', () => {
       const firstSuggestion = screen.getByText(
         'Avenida Rio Branco, Centro, Rio de Janeiro, Brazil',
       )
-      fireEvent.mouseDown(firstSuggestion)
+      fireEvent.click(firstSuggestion)
     })
 
     // Verifica se setViewport foi chamado com as coordenadas corretas
@@ -651,7 +674,7 @@ describe('SearchBox', () => {
       { wrapper: createWrapper },
     )
 
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
     fireEvent.focus(input)
     await user.type(input, 'Test')
 
@@ -680,7 +703,7 @@ describe('SearchBox', () => {
       { wrapper: createWrapper },
     )
 
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
     fireEvent.focus(input)
     await user.type(input, 'NonExistentAddress')
 
@@ -709,8 +732,8 @@ describe('SearchBox', () => {
       { wrapper: createWrapper },
     )
 
-    const input = screen.getByPlaceholderText(defaultPlaceholder)
-    const clearButton = screen.getByRole('button')
+    const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
+    const clearButton = screen.getByRole('button', { name: 'Limpar busca' })
 
     fireEvent.focus(input)
     await user.type(input, 'Rua Cândida')
@@ -726,5 +749,559 @@ describe('SearchBox', () => {
 
     // Verifica se setIsVisible foi chamado com false
     expect(mockSetIsVisible).toHaveBeenCalledWith(false)
+  })
+
+  it('uses address-only placeholder when no equipment props are passed and equipment placeholder when they are', () => {
+    const { rerender } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    expect(
+      screen.getByPlaceholderText(addressOnlyPlaceholder),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByPlaceholderText(defaultPlaceholder),
+    ).not.toBeInTheDocument()
+
+    rerender(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        radars={[]}
+      />,
+    )
+
+    expect(screen.getByPlaceholderText(defaultPlaceholder)).toBeInTheDocument()
+  })
+
+  it('shows clear button after selecting equipment, clears all state, and restores focus to input', async () => {
+    const user = userEvent.setup()
+    render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        setSelectedCamera={mockSetSelectedCamera}
+        radars={[equipment]}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const input = screen.getByRole('combobox')
+    await user.type(input, '2573')
+    await user.click(
+      screen.getByRole('option', { name: /0002573 · LPR · CETRIO/ }),
+    )
+
+    expect(input).toHaveValue('0002573')
+    const clearButton = screen.getByRole('button', { name: 'Limpar busca' })
+    expect(clearButton).toBeVisible()
+
+    await user.click(clearButton)
+
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+    expect(mockSetAddressMarker).toHaveBeenLastCalledWith(null)
+    expect(mockSetIsVisible).toHaveBeenLastCalledWith(false)
+    expect(
+      screen.queryByRole('button', { name: 'Limpar busca' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  })
+
+  it('does not re-query Mapbox after selecting an address', async () => {
+    jest.useFakeTimers()
+    mockGetPlaces.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+    const { unmount } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: 'Avenida Rio' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+
+      const option = await screen.findByRole('option', {
+        name: /Avenida Rio Branco, Centro, Rio de Janeiro, Brazil/,
+      })
+      fireEvent.click(option)
+
+      expect(input).toHaveValue(
+        'Avenida Rio Branco, Centro, Rio de Janeiro, Brazil',
+      )
+
+      await act(async () => {
+        jest.advanceTimersByTime(500)
+      })
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+    } finally {
+      unmount()
+      jest.useRealTimers()
+    }
+  })
+
+  it('does not query Mapbox when hiding the equipment layer after selecting an equipment', async () => {
+    jest.useFakeTimers()
+    const props = {
+      isVisible: false,
+      setAddressMarker: mockSetAddressMarker,
+    }
+    const { rerender, unmount } = render(
+      <SearchBox
+        {...props}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        setSelectedCamera={mockSetSelectedCamera}
+        radars={[equipment]}
+        visibleRadars={[equipment]}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByPlaceholderText(defaultPlaceholder)
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: '2573' } })
+      fireEvent.click(
+        screen.getByRole('option', { name: /0002573 · LPR · CETRIO/ }),
+      )
+
+      rerender(
+        <SearchBox
+          {...props}
+          setIsVisible={mockSetIsVisible}
+          setViewport={mockSetViewport}
+          setSelectedCamera={mockSetSelectedCamera}
+          radars={[equipment]}
+          visibleRadars={[]}
+        />,
+      )
+
+      await act(async () => {
+        jest.advanceTimersByTime(500)
+      })
+      expect(mockGetPlaces).not.toHaveBeenCalled()
+    } finally {
+      unmount()
+      jest.useRealTimers()
+    }
+  })
+
+  it('shows loading status while searching addresses and ignores AbortSignal cancellation without error message', async () => {
+    jest.useFakeTimers()
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {})
+
+    let rejectFirst!: (reason?: unknown) => void
+    let capturedFirstSignal: AbortSignal | undefined
+    mockGetPlaces
+      .mockImplementationOnce((_query, signal) => {
+        capturedFirstSignal = signal
+        return new Promise((_resolve, reject) => {
+          rejectFirst = reject
+        })
+      })
+      .mockResolvedValueOnce({
+        type: 'FeatureCollection',
+        features: mockSuggestions,
+      })
+
+    const { unmount } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByPlaceholderText(addressOnlyPlaceholder)
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: 'Rua A' } })
+
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+
+      const status = screen.getByRole('status')
+      expect(status).toHaveTextContent('Buscando endereços...')
+      expect(
+        screen.getByRole('listbox', { hidden: true }).contains(status),
+      ).toBe(false)
+      expect(capturedFirstSignal?.aborted).toBe(false)
+
+      fireEvent.change(input, { target: { value: 'Rua B' } })
+      expect(capturedFirstSignal?.aborted).toBe(true)
+
+      await act(async () => {
+        rejectFirst(
+          Object.assign(new Error('canceled'), {
+            name: 'CanceledError',
+            code: 'ERR_CANCELED',
+          }),
+        )
+      })
+
+      expect(
+        screen.queryByText(
+          'Não foi possível buscar endereços. Tente novamente.',
+        ),
+      ).not.toBeInTheDocument()
+      expect(consoleErrorSpy).not.toHaveBeenCalled()
+
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+
+      expect(
+        await screen.findByText(
+          'Avenida Rio Branco, Centro, Rio de Janeiro, Brazil',
+        ),
+      ).toBeVisible()
+      expect(
+        screen.queryByText('Buscando endereços...'),
+      ).not.toBeInTheDocument()
+    } finally {
+      consoleErrorSpy.mockRestore()
+      unmount()
+      jest.useRealTimers()
+    }
+  })
+
+  it('supports keyboard navigation (ArrowDown, ArrowUp, Escape, Enter) for multiple equipment matches', async () => {
+    const user = userEvent.setup()
+    const secondRadar: CollectionPoint = {
+      ...equipment,
+      company: 'CIVITAS',
+      latitude: -22.91,
+      longitude: -43.21,
+    }
+    render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        setSelectedCamera={mockSetSelectedCamera}
+        radars={[equipment, secondRadar]}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const input = screen.getByRole('combobox')
+    await user.type(input, '2573')
+
+    const listbox = screen.getByRole('listbox')
+    expect(input).toHaveAttribute('aria-controls', listbox.id)
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+
+    await user.keyboard('{ArrowDown}')
+    const options = screen.getAllByRole('option')
+    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    expect(options[0]).toHaveClass('bg-accent')
+    expect(input).toHaveAttribute('aria-activedescendant', options[0].id)
+
+    await user.keyboard('{ArrowDown}')
+    expect(options[1]).toHaveAttribute('aria-selected', 'true')
+    expect(input).toHaveAttribute('aria-activedescendant', options[1].id)
+
+    await user.keyboard('{ArrowDown}')
+    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowUp}')
+    expect(options[1]).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{Escape}')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(listbox).toHaveClass('hidden')
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Limpar busca' })).toHaveFocus()
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(listbox).toHaveClass('hidden')
+
+    await user.tab({ shift: true })
+    expect(input).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    await user.keyboard('{ArrowDown}')
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+    const reopenedOptions = screen.getAllByRole('option')
+    expect(reopenedOptions[0]).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(mockSetViewport).toHaveBeenCalledWith({
+      zoom: 18,
+      longitude: secondRadar.longitude,
+      latitude: secondRadar.latitude,
+    })
+    expect(mockSetRadarInfoMode).toHaveBeenCalledWith(secondRadar)
+  })
+
+  it('supports keyboard navigation and Enter selection for single and multiple addresses', async () => {
+    const user = userEvent.setup()
+    const onSubmit = jest.fn()
+    mockGetPlaces.mockResolvedValueOnce({
+      type: 'FeatureCollection',
+      features: [mockSuggestions[0]],
+    })
+
+    const { rerender } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        onSubmit={onSubmit}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const input = screen.getByRole('combobox')
+    await user.type(input, 'Avenida')
+    expect(
+      await screen.findByRole('option', {
+        name: /Avenida Rio Branco, Centro, Rio de Janeiro, Brazil/,
+      }),
+    ).toBeVisible()
+
+    await user.keyboard('{Enter}')
+    expect(mockSetViewport).toHaveBeenCalledWith({
+      zoom: 14.15,
+      longitude: -43.1729,
+      latitude: -22.9068,
+    })
+    expect(mockSetAddressMarker).toHaveBeenCalledWith({
+      longitude: -43.1729,
+      latitude: -22.9068,
+    })
+    expect(mockSetIsVisible).toHaveBeenCalledWith(true)
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    jest.clearAllMocks()
+    mockGetPlaces.mockResolvedValueOnce({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+    rerender(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        onSubmit={onSubmit}
+      />,
+    )
+
+    await user.clear(input)
+    await user.type(input, 'Centro')
+    const options = await screen.findAllByRole('option')
+    expect(options).toHaveLength(2)
+
+    await user.keyboard('{Enter}')
+    expect(mockSetViewport).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).not.toHaveClass('hidden')
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(mockSetViewport).toHaveBeenCalledWith({
+      zoom: 14.15,
+      longitude: -43.173,
+      latitude: -22.9069,
+    })
+    expect(mockSetAddressMarker).toHaveBeenCalledWith({
+      longitude: -43.173,
+      latitude: -22.9069,
+    })
+  })
+
+  it('uses geometry.coordinates fallback and filters out features with invalid NaN coordinates', async () => {
+    const user = userEvent.setup()
+    mockGetPlaces.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            full_address: 'Endereço inválido',
+            coordinates: { latitude: Number.NaN, longitude: -43.2 },
+          },
+          geometry: {
+            type: 'Point',
+            coordinates: [Number.NaN, -22.9],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            full_address: 'Endereço via geometry',
+          },
+          geometry: {
+            type: 'Point',
+            coordinates: [-43.25, -22.91],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            full_address: '  ',
+            name: 'Praça fallback',
+            coordinates: {
+              latitude: null,
+              longitude: '',
+            } as unknown as { latitude: number; longitude: number },
+          },
+          geometry: {
+            type: 'Point',
+            coordinates: [-43.189, -22.905],
+          },
+        },
+      ],
+    })
+
+    render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const input = screen.getByRole('combobox')
+    await user.type(input, 'Teste')
+
+    expect(
+      await screen.findByRole('option', { name: /Endereço via geometry/ }),
+    ).toBeVisible()
+    expect(screen.getByRole('option', { name: /Praça fallback/ })).toBeVisible()
+    expect(screen.queryByText(/Endereço inválido/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('option', { name: /Endereço via geometry/ }),
+    )
+    expect(mockSetViewport).toHaveBeenCalledWith({
+      zoom: 14.15,
+      longitude: -43.25,
+      latitude: -22.91,
+    })
+    expect(mockSetAddressMarker).toHaveBeenCalledWith({
+      longitude: -43.25,
+      latitude: -22.91,
+    })
+
+    await user.clear(input)
+    await user.type(input, 'Praça')
+    await user.click(
+      await screen.findByRole('option', { name: /Praça fallback/ }),
+    )
+    expect(mockSetViewport).toHaveBeenLastCalledWith({
+      zoom: 14.15,
+      longitude: -43.189,
+      latitude: -22.905,
+    })
+    expect(mockSetAddressMarker).toHaveBeenLastCalledWith({
+      longitude: -43.189,
+      latitude: -22.905,
+    })
+  })
+
+  it('applies coincident point offsets when only visibleRadars is provided and avoids recomputing offsets on typing', async () => {
+    const user = userEvent.setup()
+    const firstRadar: CollectionPoint = {
+      ...equipment,
+      company: 'CETRIO',
+    }
+    const secondRadar: CollectionPoint = {
+      ...equipment,
+      company: 'CIVITAS',
+    }
+
+    render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        setSelectedCamera={mockSetSelectedCamera}
+        visibleRadars={[firstRadar, secondRadar]}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    jest.mocked(getCoincidentPointOffsets).mockClear()
+    const input = screen.getByRole('combobox')
+    await user.type(input, '2573')
+    expect(getCoincidentPointOffsets).not.toHaveBeenCalled()
+
+    await user.click(
+      screen.getByRole('option', { name: /0002573 · LPR · CIVITAS/ }),
+    )
+
+    expect(mockSetViewport).toHaveBeenCalledTimes(1)
+    const viewportCall = mockSetViewport.mock.calls[0][0]
+    expect(viewportCall.zoom).toBe(18)
+    expect(viewportCall.longitude).toBeCloseTo(-43.19999, 8)
+    expect(viewportCall.latitude).toBeCloseTo(-22.90001, 8)
+  })
+
+  it('displays error status outside listbox when address search fails', async () => {
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {})
+    const user = userEvent.setup()
+    mockGetPlaces.mockRejectedValueOnce(new Error('Network error'))
+
+    try {
+      render(
+        <SearchBox
+          isVisible={false}
+          setAddressMarker={mockSetAddressMarker}
+          setIsVisible={mockSetIsVisible}
+          setViewport={mockSetViewport}
+        />,
+        { wrapper: createWrapper },
+      )
+
+      const input = screen.getByRole('combobox')
+      await user.type(input, 'Rua com erro')
+
+      const status = await screen.findByText(
+        'Não foi possível buscar endereços. Tente novamente.',
+      )
+      expect(status).toHaveAttribute('role', 'status')
+      expect(input).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        screen.getByRole('listbox', { hidden: true }).contains(status),
+      ).toBe(false)
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
   })
 })

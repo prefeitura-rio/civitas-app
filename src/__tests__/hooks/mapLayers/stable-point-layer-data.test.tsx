@@ -200,6 +200,177 @@ describe('point source stability through visual interactions', () => {
     assertInspectionOpen()
   })
 
+  it('targets the second equipment ring and clustering when two equipments share the same code', () => {
+    const duplicateRadarFirst: CollectionPoint = {
+      ...radar,
+      cetRioCode: 'DUP-01',
+      company: 'GABRIEL',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+    const duplicateRadarSecond: CollectionPoint = {
+      ...radar,
+      cetRioCode: 'DUP-01',
+      company: 'CIVITAS',
+      longitude: -43.17,
+      latitude: -22.88,
+    }
+    const clusterNeighborRadar: CollectionPoint = {
+      ...radar,
+      cetRioCode: 'LPR-NEIGHBOR',
+      company: 'CETRIO',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+    const duplicateCameraFirst: Camera = {
+      ...camera,
+      code: 'CAM-DUP',
+      sistemaOrigem: 'TIXI',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+    const duplicateCameraSecond: Camera = {
+      ...camera,
+      code: 'CAM-DUP',
+      sistemaOrigem: 'DC3',
+      longitude: -43.17,
+      latitude: -22.88,
+    }
+    const clusterNeighborCamera: Camera = {
+      ...camera,
+      code: 'CAM-NEIGHBOR',
+      sistemaOrigem: 'COR',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+
+    mockRadars = [
+      duplicateRadarFirst,
+      duplicateRadarSecond,
+      clusterNeighborRadar,
+    ]
+    mockCameras = [
+      duplicateCameraFirst,
+      duplicateCameraSecond,
+      clusterNeighborCamera,
+    ]
+    mockRadarInfoMode = { ...duplicateRadarSecond }
+    const selectedCameraCopy = { ...duplicateCameraSecond }
+
+    const { result, rerender } = renderHook(
+      ({ zoom }) => usePointLayers([], zoom),
+      { initialProps: { zoom: 17 } },
+    )
+    act(() => result.current.cameras.handleSelectObject(selectedCameraCopy))
+
+    const renderedData = (id: string) =>
+      getRenderedLayer(result.current.clustered.layers, id).props
+        .data as unknown[]
+    const radarRingId = 'radars-right-click-highlight'
+    const cameraRingId = 'cameras-right-click-highlight'
+
+    expect(renderedData(radarRingId)).toHaveLength(1)
+    expect(renderedData(radarRingId)[0]).toBe(duplicateRadarSecond)
+    expect(renderedData(cameraRingId)).toHaveLength(1)
+    expect(renderedData(cameraRingId)[0]).toBe(duplicateCameraSecond)
+
+    const radarRingPosition = result.current.radars.highlightLayer!.props
+      .getPosition as unknown as (point: CollectionPoint) => number[]
+    const cameraRingPosition = result.current.cameras.highlightLayer!.props
+      .getPosition as unknown as (point: Camera) => number[]
+    expect(radarRingPosition(duplicateRadarSecond)).toEqual([-43.17, -22.88])
+    expect(cameraRingPosition(duplicateCameraSecond)).toEqual([-43.17, -22.88])
+
+    // At zoom 12 the first duplicate clusters with the neighbor at (-43.2, -22.9),
+    // while the second duplicate at (-43.17, -22.88) stays unclustered and keeps its ring.
+    rerender({ zoom: 12 })
+    expect(renderedData(radarRingId)).toEqual([duplicateRadarSecond])
+    expect(renderedData(cameraRingId)).toEqual([duplicateCameraSecond])
+
+    // Hiding the 1st duplicate's origin keeps the 2nd duplicate's ring visible.
+    act(() => {
+      result.current.radars.toggleOrigin('GABRIEL')
+      result.current.cameras.toggleOrigin('TIXI')
+    })
+    expect(renderedData(radarRingId)).toEqual([duplicateRadarSecond])
+    expect(renderedData(cameraRingId)).toEqual([duplicateCameraSecond])
+
+    // Hiding the 2nd duplicate's origin hides its ring even though the 1st shares the code.
+    act(() => {
+      result.current.radars.toggleOrigin('CIVITAS')
+      result.current.cameras.toggleOrigin('DC3')
+    })
+    expect(renderedData(radarRingId)).toEqual([])
+    expect(renderedData(cameraRingId)).toEqual([])
+  })
+
+  it('resolves the second coincident equipment offset when two equipments share code and coordinates', () => {
+    const firstRadar: CollectionPoint = {
+      ...radar,
+      cetRioCode: 'SAME-COORDS',
+      company: 'GABRIEL',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+    const secondRadar: CollectionPoint = {
+      ...radar,
+      cetRioCode: 'SAME-COORDS',
+      company: 'CIVITAS',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+    const firstCamera: Camera = {
+      ...camera,
+      code: 'SAME-CAM',
+      sistemaOrigem: 'TIXI',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+    const secondCamera: Camera = {
+      ...camera,
+      code: 'SAME-CAM',
+      sistemaOrigem: 'DC3',
+      longitude: -43.2,
+      latitude: -22.9,
+    }
+
+    mockRadars = [firstRadar, secondRadar]
+    mockCameras = [firstCamera, secondCamera]
+    mockRadarInfoMode = { ...secondRadar }
+    const selectedCameraCopy = { ...secondCamera }
+
+    const { result } = renderHook(() => usePointLayers([], 17))
+    act(() => result.current.cameras.handleSelectObject(selectedCameraCopy))
+
+    const radarRingLayer = getRenderedLayer(
+      result.current.clustered.layers,
+      'radars-right-click-highlight',
+    )
+    const cameraRingLayer = getRenderedLayer(
+      result.current.clustered.layers,
+      'cameras-right-click-highlight',
+    )
+    const radarTarget = (radarRingLayer.props.data as CollectionPoint[])[0]
+    const cameraTarget = (cameraRingLayer.props.data as Camera[])[0]
+    expect(radarTarget).toBe(secondRadar)
+    expect(cameraTarget).toBe(secondCamera)
+
+    const getRadarPos = (
+      radarRingLayer.props as unknown as {
+        getPosition: (point: CollectionPoint) => number[]
+      }
+    ).getPosition
+    const getCameraPos = (
+      cameraRingLayer.props as unknown as {
+        getPosition: (point: Camera) => number[]
+      }
+    ).getPosition
+    expect(getRadarPos(radarTarget)[0]).toBeCloseTo(-43.19999, 8)
+    expect(getRadarPos(radarTarget)[1]).toBeCloseTo(-22.90001, 8)
+    expect(getCameraPos(cameraTarget)[0]).toBeCloseTo(-43.19999, 8)
+    expect(getCameraPos(cameraTarget)[1]).toBeCloseTo(-22.90001, 8)
+  })
+
   it('separates overlapping camera icons without changing their coordinates or selection', () => {
     const { result } = renderHook(() => useCamera())
     const position = result.current.layer.props.getPosition as unknown as (
