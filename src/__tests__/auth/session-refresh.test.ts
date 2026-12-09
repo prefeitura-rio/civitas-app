@@ -192,6 +192,67 @@ describe('validateAndRefreshSession', () => {
     expect(result.session?.lastActivityAt).toBe(Date.now())
   })
 
+  it("returns status: 'unavailable' when access token expires while refresh fetch is pending and times out", async () => {
+    const cookie = sealedRememberMeSession(120)
+    jest.setSystemTime(Date.now() + 115_000)
+
+    global.fetch = jest.fn().mockImplementation(async () => {
+      jest.setSystemTime(Date.now() + 10_000)
+      throw new DOMException('timeout', 'TimeoutError')
+    }) as unknown as typeof fetch
+
+    const result = await validateAndRefreshSession(cookie, true, true)
+
+    expect(result.status).toBe('unavailable')
+    expect(result.session).toBeNull()
+    expect(result.shouldClear).toBe(false)
+    expect(result.refreshed).toBe(false)
+  })
+
+  it("returns status: 'unavailable' and shouldClear: false when 200 response.json() rejects (timeout, stream error, or HTML body)", async () => {
+    const cookie = sealedRememberMeSession(10)
+    jest.setSystemTime(Date.now() + 20_000)
+
+    const jsonErrors: Array<() => Promise<unknown>> = [
+      () => Promise.reject(new DOMException('timeout', 'TimeoutError')),
+      () => Promise.reject(new TypeError('terminated')),
+      () => Promise.reject(new SyntaxError('Unexpected token < in JSON')),
+    ]
+
+    for (const makeJson of jsonErrors) {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: makeJson,
+      }) as unknown as typeof fetch
+
+      const result = await validateAndRefreshSession(cookie, true, true)
+
+      expect(result.status).toBe('unavailable')
+      expect(result.session).toBeNull()
+      expect(result.shouldClear).toBe(false)
+      expect(result.refreshed).toBe(false)
+    }
+  })
+
+  it("returns status: 'invalid' and shouldClear: true when 200 refresh payload is null or primitive", async () => {
+    const cookie = sealedRememberMeSession(10)
+    jest.setSystemTime(Date.now() + 20_000)
+
+    for (const payload of [null, 'unexpected-string', 42]) {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => payload,
+      }) as unknown as typeof fetch
+
+      const result = await validateAndRefreshSession(cookie, true, true)
+
+      expect(result.status).toBe('invalid')
+      expect(result.session).toBeNull()
+      expect(result.shouldClear).toBe(true)
+      expect(result.refreshed).toBe(false)
+    }
+  })
+
   it("clears the session with status: 'invalid' on 400 invalid_grant from /auth/token", async () => {
     const cookie = sealedRememberMeSession(10)
     jest.setSystemTime(Date.now() + 20_000)

@@ -265,9 +265,25 @@ export async function refreshAccessToken(
     }
   }
 
-  const data = (await response.json()) as OAuthTokenResponse
+  let rawData: unknown
+  try {
+    rawData = await response.json()
+  } catch {
+    return { status: 'unavailable', session: null }
+  }
 
-  if (!data.access_token || !data.expires_in) {
+  if (typeof rawData !== 'object' || rawData === null) {
+    return { status: 'invalid', session: null }
+  }
+
+  const data = rawData as Partial<OAuthTokenResponse>
+
+  if (
+    typeof data.access_token !== 'string' ||
+    !data.access_token ||
+    typeof data.expires_in !== 'number' ||
+    !data.expires_in
+  ) {
     return { status: 'invalid', session: null }
   }
 
@@ -276,7 +292,10 @@ export async function refreshAccessToken(
     session: {
       ...session,
       accessToken: data.access_token,
-      sessionId: data.session_id,
+      sessionId:
+        typeof data.session_id === 'string' && data.session_id
+          ? data.session_id
+          : session.sessionId,
       accessTokenExpiresAt: Date.now() + data.expires_in * 1000,
     },
   }
@@ -326,15 +345,19 @@ export async function validateAndRefreshSession(
 
   let updatedSession = session
   let refreshed = false
+  let activityTimestamp = nowMs
 
   if (refreshIfNeeded && isAccessTokenExpiringSoon(session, nowMs)) {
     const refreshResult = await refreshAccessToken(session)
+    const postRefreshNowMs = Date.now()
+    activityTimestamp = postRefreshNowMs
+
     if (refreshResult.status === 'invalid') {
       return invalidSessionResult(refreshResult.errorCode)
     }
 
     if (refreshResult.status === 'unavailable') {
-      if (nowMs >= session.accessTokenExpiresAt) {
+      if (postRefreshNowMs >= session.accessTokenExpiresAt) {
         return {
           status: 'unavailable',
           session: null,
@@ -351,7 +374,7 @@ export async function validateAndRefreshSession(
   if (touchActivity) {
     updatedSession = {
       ...updatedSession,
-      lastActivityAt: nowMs,
+      lastActivityAt: activityTimestamp,
     }
   }
 
