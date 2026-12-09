@@ -329,13 +329,16 @@ export function createProxyHandler({
         status: upstreamResponse.status,
         contentType: upstreamContentType,
       })
-      return NextResponse.json(
+      const badGatewayResponse = NextResponse.json(
         {
           message: 'Bad gateway: upstream returned HTML instead of API data',
           upstream: currentUpstreamUrl,
         },
         { status: 502 },
       )
+      return result.refreshed
+        ? withSessionCookies(badGatewayResponse, result.session)
+        : badGatewayResponse
     }
 
     const response = new NextResponse(responseBody, {

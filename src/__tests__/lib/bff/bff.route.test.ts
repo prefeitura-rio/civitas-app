@@ -284,6 +284,46 @@ describe('/api/bff/[...path]', () => {
     expect((await GET(makeRequest('/reports/1'))).status).toBe(200)
   })
 
+  it('persists rotated cookies when upstream returns an HTML 502 right after token refresh', async () => {
+    const expired = buildSessionFromTokenResponse(
+      { access_token: 'token-1', expires_in: 1, session_id: 'session-1' },
+      { username: 'user', password: 'pass' },
+      true,
+    )
+    const cookie = serializeSession(expired).value
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(expired.accessTokenExpiresAt + 60_000)
+
+    const mock = jest
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'token-2',
+            expires_in: 3600,
+            session_id: 'session-2',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response('<html>502 Bad Gateway</html>', {
+          status: 502,
+          headers: { 'content-type': 'text/html' },
+        }),
+      )
+    global.fetch = mock as unknown as typeof fetch
+
+    const response = await GET(makeRequest('/users/me', { cookie }))
+
+    expect(response.status).toBe(502)
+    const cookies = setCookies(response)
+    expect(cookies.some((c) => /^session=;/.test(c))).toBe(false)
+    expect(cookies.some((c) => /^session=[^;]+;/.test(c))).toBe(true)
+    expect(cookies.some((c) => /^token=token-2;/.test(c))).toBe(true)
+  })
+
   it('rejects state-changing requests from untrusted origins', async () => {
     const mock = mockUpstream(() => new Response('{}'))
     const response = await POST(

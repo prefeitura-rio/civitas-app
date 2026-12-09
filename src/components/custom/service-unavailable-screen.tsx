@@ -3,10 +3,11 @@
 import { CloudOff, RefreshCw } from 'lucide-react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 
 import logoPrefeituraCivitas from '@/assets/pref-civitas-horizontal-03-bco-cor-SB.png'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 const RETRY_SCHEDULE_SECONDS = [10, 15, 30] as const
 const TICK_INTERVAL_MS = 1000
@@ -16,14 +17,29 @@ export function ServiceUnavailableScreen(): JSX.Element {
   const routerRef = useRef(router)
   const scheduleIndexRef = useRef(0)
   const secondsLeftRef = useRef<number>(RETRY_SCHEDULE_SECONDS[0])
+  const retryCountRef = useRef(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [isPending, startTransition] = useTransition()
   const [secondsLeft, setSecondsLeft] = useState<number>(
     RETRY_SCHEDULE_SECONDS[0],
+  )
+  const [statusAnnouncement, setStatusAnnouncement] = useState(
+    'Serviço temporariamente indisponível. Reconexão automática ativada.',
   )
 
   useEffect(() => {
     routerRef.current = router
   }, [router])
+
+  const triggerRefresh = useCallback(() => {
+    retryCountRef.current += 1
+    setStatusAnnouncement(
+      `Tentando reconectar ao servidor (tentativa ${retryCountRef.current}).`,
+    )
+    startTransition(() => {
+      routerRef.current.refresh()
+    })
+  }, [startTransition])
 
   const clearCountdownTimer = useCallback(() => {
     if (intervalRef.current !== null) {
@@ -53,14 +69,14 @@ export function ServiceUnavailableScreen(): JSX.Element {
         const nextDuration = RETRY_SCHEDULE_SECONDS[nextIndex]
         secondsLeftRef.current = nextDuration
         setSecondsLeft(nextDuration)
-        routerRef.current.refresh()
+        triggerRefresh()
         return
       }
 
       secondsLeftRef.current = nextSeconds
       setSecondsLeft(nextSeconds)
     }, TICK_INTERVAL_MS)
-  }, [clearCountdownTimer])
+  }, [clearCountdownTimer, triggerRefresh])
 
   useEffect(() => {
     startCountdownTimer()
@@ -85,8 +101,8 @@ export function ServiceUnavailableScreen(): JSX.Element {
     secondsLeftRef.current = resetSeconds
     setSecondsLeft(resetSeconds)
     startCountdownTimer()
-    routerRef.current.refresh()
-  }, [startCountdownTimer])
+    triggerRefresh()
+  }, [startCountdownTimer, triggerRefresh])
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background px-4 py-4 text-foreground">
@@ -115,14 +131,24 @@ export function ServiceUnavailableScreen(): JSX.Element {
           trabalhando para que tudo volte ao normal o mais rápido possível.
         </p>
 
-        <Button type="button" onClick={handleRetry} className="mt-6 gap-2">
-          <RefreshCw className="size-4" aria-hidden="true" />
-          Tentar novamente
+        <Button
+          type="button"
+          onClick={handleRetry}
+          disabled={isPending}
+          className="mt-6 gap-2"
+        >
+          <RefreshCw
+            className={cn(
+              'size-4',
+              isPending && 'animate-spin motion-reduce:animate-none',
+            )}
+            aria-hidden="true"
+          />
+          {isPending ? 'Reconectando...' : 'Tentar novamente'}
         </Button>
 
         <div
-          role="status"
-          aria-live="polite"
+          aria-live="off"
           className="mt-5 flex items-center justify-center gap-2 text-xs tabular-nums text-muted-foreground"
         >
           <span
@@ -131,6 +157,10 @@ export function ServiceUnavailableScreen(): JSX.Element {
           />
           <span>Tentando reconectar automaticamente em {secondsLeft}s...</span>
         </div>
+
+        <span className="sr-only" role="status" aria-live="polite">
+          {statusAnnouncement}
+        </span>
       </main>
 
       <footer className="py-2 text-center text-xs text-muted-foreground">
