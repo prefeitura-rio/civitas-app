@@ -16,6 +16,8 @@ jest.mock('@/config', () => {
   }
 })
 
+const originalFetch = global.fetch
+
 function sessionCookie() {
   const session = buildSessionFromTokenResponse(
     { access_token: 'token-1', expires_in: 3600, session_id: 'session-1' },
@@ -59,6 +61,7 @@ describe('/api/bff/[...path]', () => {
   })
 
   afterEach(() => {
+    global.fetch = originalFetch
     jest.restoreAllMocks()
   })
 
@@ -145,6 +148,103 @@ describe('/api/bff/[...path]', () => {
       code: 'user_deactivated',
     })
     expect(setCookies(response).some((c) => /^session=;/.test(c))).toBe(true)
+  })
+
+  it('returns 503 without clearing session when token refresh fails with 503', async () => {
+    const expired = buildSessionFromTokenResponse(
+      { access_token: 'token-1', expires_in: 1, session_id: 'session-1' },
+      { username: 'user', password: 'pass' },
+      true,
+    )
+    const cookie = serializeSession(expired).value
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(expired.accessTokenExpiresAt + 60_000)
+    const mock = mockUpstream(
+      () =>
+        new Response(JSON.stringify({ detail: 'unavailable' }), {
+          status: 503,
+        }),
+    )
+
+    const response = await GET(makeRequest('/users/me', { cookie }))
+
+    expect(mock).toHaveBeenCalledTimes(1)
+    const [[url]] = mock.mock.calls as unknown as [[string]]
+    expect(url).toContain('/auth/token')
+    expect(response.status).toBe(503)
+    expect(setCookies(response).some((c) => /^session=;/.test(c))).toBe(false)
+    expect(response.headers.get('x-civitas-session-ended')).toBeNull()
+  })
+
+  it('returns 503 without clearing session when upstream fetch throws a network error', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(
+        new TypeError('ECONNREFUSED'),
+      ) as unknown as typeof fetch
+
+    const response = await GET(makeRequest('/users/me'))
+
+    expect(response.status).toBe(503)
+    expect(setCookies(response).some((c) => /^session=;/.test(c))).toBe(false)
+    expect(response.headers.get('x-civitas-session-ended')).toBeNull()
+  })
+
+  it('persists refreshed session cookies when upstream fetch throws after token refresh', async () => {
+    const expired = buildSessionFromTokenResponse(
+      { access_token: 'token-1', expires_in: 1, session_id: 'session-1' },
+      { username: 'user', password: 'pass' },
+      true,
+    )
+    const cookie = serializeSession(expired).value
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(expired.accessTokenExpiresAt + 60_000)
+    const mock = jest.fn(async (url: string | URL) => {
+      if (String(url).includes('/auth/token')) {
+        return new Response(
+          JSON.stringify({
+            access_token: 'token-2',
+            expires_in: 3600,
+            session_id: 'session-1',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      throw new TypeError('ECONNREFUSED')
+    })
+    global.fetch = mock as unknown as typeof fetch
+
+    const response = await GET(makeRequest('/users/me', { cookie }))
+
+    expect(mock).toHaveBeenCalledTimes(2)
+    expect(response.status).toBe(503)
+    const cookies = setCookies(response)
+    expect(cookies.some((c) => /^session=;/.test(c))).toBe(false)
+    expect(cookies.some((c) => /^session=[^;]+;/.test(c))).toBe(true)
+    expect(cookies.some((c) => /^token=token-2;/.test(c))).toBe(true)
+    expect(response.headers.get('x-civitas-session-ended')).toBeNull()
+  })
+
+  it('returns 503 without clearing session when following an upstream redirect throws', async () => {
+    const mock = jest
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 307,
+          headers: { location: 'http://api.internal/users/me' },
+        }),
+      )
+      .mockRejectedValueOnce(new TypeError('ECONNREFUSED'))
+    global.fetch = mock as unknown as typeof fetch
+
+    const response = await GET(makeRequest('/users/me/'))
+
+    expect(mock).toHaveBeenCalledTimes(2)
+    expect(response.status).toBe(503)
+    expect(setCookies(response).some((c) => /^session=;/.test(c))).toBe(false)
+    expect(response.headers.get('x-civitas-session-ended')).toBeNull()
   })
 
   it('marks the 401s that end the session', async () => {
