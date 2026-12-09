@@ -8,7 +8,6 @@ import MapGl, { type MapRef } from 'react-map-gl'
 
 import { useClusteredMapLayers } from '@/hooks/maps/use-clustered-map-layers'
 import { useMapLayers } from '@/hooks/maps/use-map-layers'
-import { useMapSearch } from '@/hooks/maps/use-map-search'
 import { useMapState } from '@/hooks/maps/use-map-state'
 import { useMouseInteractions } from '@/hooks/maps/use-mouse-interactions'
 import { useSelectionManagement } from '@/hooks/maps/use-selection-management'
@@ -55,12 +54,6 @@ export function Map() {
     mapState.setViewport,
     clusterMode === 'auto',
   )
-  const mapSearch = useMapSearch({
-    radars: mapLayers.radars,
-    cameras: mapLayers.cameras,
-    setViewport: mapState.setViewport,
-  })
-
   const mouseInteractions = useMouseInteractions({
     deckRef,
     multiSelectRadar: mapLayers.multiSelectRadar,
@@ -116,7 +109,13 @@ export function Map() {
           setIsVisible={mapLayers.setIsAddressVisible}
           setAddressMarker={mapLayers.setAddressMarker}
           setViewport={mapState.setViewport}
-          onSubmit={mapSearch.handleSearchSubmit}
+          radars={mapLayers.radars}
+          cameras={mapLayers.cameras}
+          visibleRadars={mapLayers.searchRadars}
+          visibleCameras={mapLayers.searchCameras}
+          setSelectedRadar={mapLayers.setSelectedRadar}
+          setSelectedCamera={mapLayers.setSelectedCamera}
+          selectCamera={mapLayers.selectCamera}
         />
       </div>
       <SelectionCards mapWidth={mapSize?.width} />

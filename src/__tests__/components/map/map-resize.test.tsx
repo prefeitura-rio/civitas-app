@@ -43,7 +43,6 @@ jest.mock('@/hooks/maps/use-map-state', () => ({
 jest.mock('@/hooks/maps/use-map-layers', () => ({
   useMapLayers: () => ({ mapLayers: [], pointSources: [] }),
 }))
-jest.mock('@/hooks/maps/use-map-search', () => ({ useMapSearch: () => ({}) }))
 jest.mock('@/hooks/maps/use-mouse-interactions', () => ({
   useMouseInteractions: () => ({}),
 }))
@@ -71,11 +70,16 @@ jest.mock(
   () => ({ MapLayerControl: () => null }),
 )
 jest.mock('@/app/(app)/veiculos/components/map/components/search-box', () => ({
-  SearchBox: () => null,
+  SearchBox: jest.fn(() => null),
 }))
 
 describe('vehicle map renderer resize wiring', () => {
   beforeEach(() => jest.clearAllMocks())
+
+  it('does not add a dedicated equipment search highlight layer', () => {
+    render(<Map />)
+    expect(mockDeckProps.layers).toEqual([])
+  })
 
   it('shares the renderer size with clustering and cards while synchronizing Mapbox', () => {
     render(<Map />)
