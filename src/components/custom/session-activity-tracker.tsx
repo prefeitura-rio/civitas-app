@@ -6,18 +6,19 @@ import { readResponseErrorCode } from '@/lib/auth-session-end'
 import { redirectToSignIn } from '@/lib/session-redirect'
 
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000
+const RETRY_COOLDOWN_MS = 30 * 1000
 
 export function SessionActivityTracker() {
   useEffect(() => {
-    let lastTouch = 0
+    let nextAllowedTouchAt = 0
 
     async function touchSession() {
       const now = Date.now()
-      if (now - lastTouch < TOUCH_INTERVAL_MS) {
+      if (now < nextAllowedTouchAt) {
         return
       }
 
-      lastTouch = now
+      nextAllowedTouchAt = now + TOUCH_INTERVAL_MS
 
       try {
         const response = await fetch('/api/auth/session-touch', {
@@ -30,9 +31,14 @@ export function SessionActivityTracker() {
 
         if (response.status === 401) {
           redirectToSignIn(await readResponseErrorCode(response))
+          return
+        }
+
+        if (!response.ok) {
+          nextAllowedTouchAt = Date.now() + RETRY_COOLDOWN_MS
         }
       } catch {
-        // no-op: next user activity will retry
+        nextAllowedTouchAt = Date.now() + RETRY_COOLDOWN_MS
       }
     }
 
