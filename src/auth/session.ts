@@ -195,18 +195,49 @@ export function buildSessionFromTokenResponse(
   }
 }
 
+export const AUTH_UPSTREAM_TIMEOUT_MS = 10_000
+
+export function isTransientUpstreamStatus(status: number): boolean {
+  return status === 429 || status >= 500
+}
+
 export type RefreshAccessTokenResult =
-  | { session: SessionPayload; errorCode?: undefined }
-  | { session: null; errorCode?: string }
+  | { status: 'ok'; session: SessionPayload; errorCode?: undefined }
+  | { status: 'invalid'; session: null; errorCode?: string }
+  | { status: 'unavailable'; session: null; errorCode?: undefined }
+
+export type ValidateSessionResult =
+  | {
+      status: 'ok'
+      session: SessionPayload
+      shouldClear: false
+      refreshed: boolean
+      errorCode?: undefined
+    }
+  | {
+      status: 'invalid'
+      session: null
+      shouldClear: true
+      refreshed: false
+      errorCode?: string
+    }
+  | {
+      status: 'unavailable'
+      session: null
+      shouldClear: false
+      refreshed: false
+      errorCode?: undefined
+    }
 
 /** Renova o token; numa recusa devolve o `code` do civitas-api (ex.: `user_deactivated`). */
 export async function refreshAccessToken(
   session: SessionPayload,
 ): Promise<RefreshAccessTokenResult> {
   const serverConfig = getServerConfig()
-  const response = await fetch(
-    `${config.apiUrl}${serverConfig.authTokenPath}`,
-    {
+
+  let response: Response
+  try {
+    response = await fetch(`${config.apiUrl}${serverConfig.authTokenPath}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -217,20 +248,31 @@ export async function refreshAccessToken(
         password: session.password,
       }),
       cache: 'no-store',
-    },
-  )
+      signal: AbortSignal.timeout(AUTH_UPSTREAM_TIMEOUT_MS),
+    })
+  } catch {
+    return { status: 'unavailable', session: null }
+  }
 
   if (!response.ok) {
-    return { session: null, errorCode: await readResponseErrorCode(response) }
+    if (isTransientUpstreamStatus(response.status)) {
+      return { status: 'unavailable', session: null }
+    }
+    return {
+      status: 'invalid',
+      session: null,
+      errorCode: await readResponseErrorCode(response),
+    }
   }
 
   const data = (await response.json()) as OAuthTokenResponse
 
   if (!data.access_token || !data.expires_in) {
-    return { session: null }
+    return { status: 'invalid', session: null }
   }
 
   return {
+    status: 'ok',
     session: {
       ...session,
       accessToken: data.access_token,
@@ -260,24 +302,26 @@ export function getSessionIdFromValidSession(
   return session.sessionId
 }
 
+function invalidSessionResult(errorCode?: string): ValidateSessionResult {
+  return {
+    status: 'invalid',
+    session: null,
+    shouldClear: true,
+    refreshed: false,
+    ...(errorCode !== undefined ? { errorCode } : {}),
+  }
+}
+
 export async function validateAndRefreshSession(
   sessionValue: string | undefined,
   touchActivity: boolean,
   refreshIfNeeded = true,
-) {
-  if (!sessionValue) {
-    return { session: null, shouldClear: true, refreshed: false }
-  }
-
-  const session = unsealSession(sessionValue)
-  if (!session) {
-    return { session: null, shouldClear: true, refreshed: false }
-  }
-
+): Promise<ValidateSessionResult> {
+  const session = sessionValue ? unsealSession(sessionValue) : null
   const nowMs = Date.now()
 
-  if (isSessionExpired(session, nowMs)) {
-    return { session: null, shouldClear: true, refreshed: false }
+  if (!session || isSessionExpired(session, nowMs)) {
+    return invalidSessionResult()
   }
 
   let updatedSession = session
@@ -285,17 +329,23 @@ export async function validateAndRefreshSession(
 
   if (refreshIfNeeded && isAccessTokenExpiringSoon(session, nowMs)) {
     const refreshResult = await refreshAccessToken(session)
-    if (!refreshResult.session) {
-      return {
-        session: null,
-        shouldClear: true,
-        refreshed: false,
-        errorCode: refreshResult.errorCode,
-      }
+    if (refreshResult.status === 'invalid') {
+      return invalidSessionResult(refreshResult.errorCode)
     }
 
-    updatedSession = refreshResult.session
-    refreshed = true
+    if (refreshResult.status === 'unavailable') {
+      if (nowMs >= session.accessTokenExpiresAt) {
+        return {
+          status: 'unavailable',
+          session: null,
+          shouldClear: false,
+          refreshed: false,
+        }
+      }
+    } else {
+      updatedSession = refreshResult.session
+      refreshed = true
+    }
   }
 
   if (touchActivity) {
@@ -305,7 +355,12 @@ export async function validateAndRefreshSession(
     }
   }
 
-  return { session: updatedSession, shouldClear: false, refreshed }
+  return {
+    status: 'ok',
+    session: updatedSession,
+    shouldClear: false,
+    refreshed,
+  }
 }
 
 export function serializeSession(session: SessionPayload) {
