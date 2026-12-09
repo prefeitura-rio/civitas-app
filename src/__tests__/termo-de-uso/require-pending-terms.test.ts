@@ -2,7 +2,10 @@
  * Guard das páginas do Termo de Uso. Como no layout do app, uma sessão recusada termina em
  * /api/auth/session-expired, que apaga o cookie, para não entrar em loop com o layout de /auth.
  */
-import { requireActiveTerms } from '@/app/termo-de-uso/require-pending-terms'
+import {
+  requireActiveTerms,
+  requirePendingTerms,
+} from '@/app/termo-de-uso/require-pending-terms'
 import { buildSessionFromTokenResponse, serializeSession } from '@/auth/session'
 
 let sessionCookie: string | undefined
@@ -95,7 +98,10 @@ describe('requireActiveTerms', () => {
     mockApi({ validToken: 'new-token', refresh: 'ok' })
 
     await expect(requireActiveTerms()).resolves.toMatchObject({
-      id: 'terms-1',
+      status: 'ok',
+      terms: expect.objectContaining({
+        id: 'terms-1',
+      }),
     })
   })
 
@@ -103,6 +109,53 @@ describe('requireActiveTerms', () => {
     sessionCookie = sealSession(10)
     jest.setSystemTime(Date.now() + 20_000)
     mockApi({ validToken: 'new-token', refresh: 'fail' })
+
+    await expect(requireActiveTerms()).rejects.toThrow(
+      'NEXT_REDIRECT /api/auth/session-expired',
+    )
+  })
+
+  it('retorna unavailable sem encerrar sessão quando refresh ou /terms-of-use/current falha com 503 ou erro de rede', async () => {
+    sessionCookie = sealSession(10)
+    jest.setSystemTime(Date.now() + 20_000)
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(jsonResponse(503, {})) as unknown as typeof fetch
+
+    await expect(requireActiveTerms()).resolves.toEqual({
+      status: 'unavailable',
+    })
+
+    sessionCookie = sealSession(3600)
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(jsonResponse(503, {})) as unknown as typeof fetch
+
+    await expect(requireActiveTerms()).resolves.toEqual({
+      status: 'unavailable',
+    })
+    await expect(requirePendingTerms()).resolves.toEqual({
+      status: 'unavailable',
+    })
+
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(
+        new TypeError('fetch failed'),
+      ) as unknown as typeof fetch
+
+    await expect(requireActiveTerms()).resolves.toEqual({
+      status: 'unavailable',
+    })
+  })
+
+  it('encerra a sessão quando /terms-of-use/current retorna 403 user_deactivated', async () => {
+    sessionCookie = sealSession(3600)
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(403, { code: 'user_deactivated' }),
+      ) as unknown as typeof fetch
 
     await expect(requireActiveTerms()).rejects.toThrow(
       'NEXT_REDIRECT /api/auth/session-expired',

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 
+import { ServiceUnavailableScreen } from '@/components/custom/service-unavailable-screen'
+
 import { requireActiveTerms } from './require-pending-terms'
 import { TermsPageClient } from './terms-page-client'
 
@@ -9,7 +11,10 @@ export const metadata: Metadata = {
 }
 
 export default async function TermsOfUsePage() {
-  const terms = await requireActiveTerms()
+  const result = await requireActiveTerms()
+  if (result.status === 'unavailable') {
+    return <ServiceUnavailableScreen />
+  }
 
-  return <TermsPageClient terms={terms} />
+  return <TermsPageClient terms={result.terms} />
 }

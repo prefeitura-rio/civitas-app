@@ -1,4 +1,6 @@
+import { AUTH_UPSTREAM_TIMEOUT_MS } from '@/auth/session'
 import { config } from '@/config'
+import { readResponseErrorCode } from '@/lib/auth-session-end'
 
 export interface CurrentTerms {
   id: string
@@ -14,7 +16,10 @@ export interface CurrentTerms {
 }
 
 export class TermsStatusError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super(`terms status ${status}`)
   }
 }
@@ -30,6 +35,7 @@ export async function fetchCurrentTerms(
       Accept: 'application/json',
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(AUTH_UPSTREAM_TIMEOUT_MS),
   })
 
   if (response.status === 404) {
@@ -37,8 +43,20 @@ export async function fetchCurrentTerms(
   }
 
   if (!response.ok) {
-    throw new TermsStatusError(response.status)
+    const errorCode = await readResponseErrorCode(response)
+    throw new TermsStatusError(response.status, errorCode)
   }
 
-  return (await response.json()) as CurrentTerms
+  try {
+    const data = await response.json()
+    if (!data || typeof data !== 'object') {
+      throw new TermsStatusError(502)
+    }
+    return data as CurrentTerms
+  } catch (error) {
+    if (error instanceof TermsStatusError) {
+      throw error
+    }
+    throw new TermsStatusError(502)
+  }
 }
