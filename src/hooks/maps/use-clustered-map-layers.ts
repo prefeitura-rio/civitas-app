@@ -157,12 +157,40 @@ export function useClusteredMapLayers(
     () =>
       flatLayers.map((layer) => {
         const source = sourceById.get(layer.id)
-        return source
-          ? layer.clone({
-              data: pointDataByLayer.get(layer.id),
-              visible: source.visible,
+        if (source) {
+          return layer.clone({
+            data: pointDataByLayer.get(layer.id),
+            visible: source.visible,
+          })
+        }
+
+        // Right-click rings are presentation layers without a point source of
+        // their own. Keep them aligned with the icon's clustered leaf data.
+        const highlightedLayerId = layer.id.endsWith('-right-click-highlight')
+          ? layer.id.slice(0, -'-right-click-highlight'.length)
+          : null
+        if (highlightedLayerId && sourceById.has(highlightedLayerId)) {
+          const highlightData: unknown[] = Array.isArray(layer.props.data)
+            ? layer.props.data
+            : []
+          const visibleList = pointDataByLayer.get(highlightedLayerId)
+          if (highlightData.length === 0 || !visibleList?.length) {
+            return layer.clone({ data: [] })
+          }
+          if (highlightData.length <= 4) {
+            return layer.clone({
+              data: highlightData.filter((point) =>
+                visibleList.includes(point),
+              ),
             })
-          : layer
+          }
+          const visiblePoints = new Set(visibleList)
+          return layer.clone({
+            data: highlightData.filter((point) => visiblePoints.has(point)),
+          })
+        }
+
+        return layer
       }),
     [flatLayers, pointDataByLayer, sourceById],
   )

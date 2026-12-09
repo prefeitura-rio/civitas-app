@@ -75,23 +75,25 @@ export function isPointLayerInGroup(
  * Creates a non-interactive red circle highlight layer around a right-clicked equipment point.
  *
  * @param id - Unique Deck.gl layer identifier.
- * @param position - `[longitude, latitude]` in degrees of the inspected equipment, or `null` when none is active.
+ * @param point - Inspected equipment from the icon layer's source, or `null` when none is active.
+ * @param getPosition - Icon position accessor, including any offset for coincident points.
  * @param visible - Whether the parent equipment layer is visible. Defaults to `true`.
  * @returns A `ScatterplotLayer` rendering a red circle around the 24px icon, or `null` when inactive.
  */
-export function createRightClickRingLayer(
+export function createRightClickRingLayer<T>(
   id: string,
-  position: [number, number] | null,
+  point: T | null,
+  getPosition: (point: T) => [number, number],
   visible = true,
 ) {
-  if (!position || !visible) return null
+  if (!point || !visible) return null
 
-  return new ScatterplotLayer<[number, number]>({
+  return new ScatterplotLayer<T>({
     id,
-    data: [position],
+    data: [point],
     pickable: false,
     radiusUnits: 'pixels',
-    getPosition: (point) => point,
+    getPosition,
     getRadius: 18,
     radiusMinPixels: 18,
     radiusMaxPixels: 18,

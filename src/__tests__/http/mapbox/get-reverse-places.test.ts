@@ -49,6 +49,7 @@ describe('getReversePlaces', () => {
     // Verifica se a chamada da API foi feita corretamente
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://api.mapbox.com/search/geocode/v6/reverse?longitude=-43.413889&latitude=-22.808889&access_token=test-token',
+      { signal: undefined, timeout: 10000 },
     )
 
     // Verifica se o resultado é retornado corretamente
@@ -70,6 +71,7 @@ describe('getReversePlaces', () => {
 
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://api.mapbox.com/search/geocode/v6/reverse?longitude=43.413889&latitude=22.808889&access_token=test-token',
+      { signal: undefined, timeout: 10000 },
     )
   })
 
@@ -88,6 +90,7 @@ describe('getReversePlaces', () => {
 
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://api.mapbox.com/search/geocode/v6/reverse?longitude=0&latitude=0&access_token=test-token',
+      { signal: undefined, timeout: 10000 },
     )
   })
 
@@ -106,6 +109,7 @@ describe('getReversePlaces', () => {
 
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://api.mapbox.com/search/geocode/v6/reverse?longitude=180&latitude=90&access_token=test-token',
+      { signal: undefined, timeout: 10000 },
     )
   })
 
@@ -124,6 +128,7 @@ describe('getReversePlaces', () => {
 
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://api.mapbox.com/search/geocode/v6/reverse?longitude=-180&latitude=-90&access_token=test-token',
+      { signal: undefined, timeout: 10000 },
     )
   })
 
@@ -140,6 +145,7 @@ describe('getReversePlaces', () => {
 
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://api.mapbox.com/search/geocode/v6/reverse?longitude=-43.413889&latitude=-22.808889&access_token=test-token',
+      { signal: undefined, timeout: 10000 },
     )
   })
 
@@ -219,4 +225,33 @@ describe('getReversePlaces', () => {
     expect(result.features[0].properties?.full_address).toBe('First Address')
     expect(result.features[1].properties?.full_address).toBe('Second Address')
   })
+
+  it('forwards signal and timeout to axios.get', async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: { type: 'FeatureCollection', features: [] },
+    })
+    const controller = new AbortController()
+
+    await getReversePlaces(-22.9, -43.2, controller.signal)
+
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      'https://api.mapbox.com/search/geocode/v6/reverse?longitude=-43.2&latitude=-22.9&access_token=test-token',
+      { signal: controller.signal, timeout: 10000 },
+    )
+  })
+
+  it.each([
+    [Number.NaN, -43.2],
+    [-22.9, Number.NaN],
+    [Number.POSITIVE_INFINITY, -43.2],
+    [-22.9, Number.NEGATIVE_INFINITY],
+  ])(
+    'throws Invalid coordinates when latitude=%s or longitude=%s is non-finite',
+    async (latitude, longitude) => {
+      await expect(getReversePlaces(latitude, longitude)).rejects.toThrow(
+        'Invalid coordinates',
+      )
+      expect(mockedAxios.get).not.toHaveBeenCalled()
+    },
+  )
 })

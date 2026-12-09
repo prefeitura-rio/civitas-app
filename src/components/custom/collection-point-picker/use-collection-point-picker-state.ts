@@ -1160,14 +1160,10 @@ export function useCollectionPointPickerState({
         getCollectionPointSelectionId(popupState.point),
     )
     const target = matching ?? popupState.point
-    const position = pointOffsets.get(target) ?? [
-      target.longitude,
-      target.latitude,
-    ]
     return createRightClickRingLayer(
       `${POINT_LAYER_ID}-right-click-highlight`,
-      position,
-      true,
+      target,
+      (point) => pointOffsets.get(point) ?? [point.longitude, point.latitude],
     )
   }, [collectionPoints, pointOffsets, popupState])
 
