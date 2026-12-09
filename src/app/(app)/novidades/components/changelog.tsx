@@ -19,7 +19,7 @@ export interface Card {
 
 export const changelog: Card[] = [
   {
-    title: '8 de Dezembro de 2026',
+    title: '9 de Dezembro de 2026',
     subCards: [
       {
         tag: 'Adicionado',
@@ -62,6 +62,47 @@ export const changelog: Card[] = [
             <p>
               A indicação se baseia nas leituras da placa e não confirma que o
               veículo ficou parado ou estacionado durante todo o intervalo.
+            </p>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: '9 de Dezembro de 2026',
+    subCards: [
+      {
+        tag: 'Alterado',
+        title: 'Campo de busca no Mapa',
+        content: (
+          <>
+            <p>
+              A busca do mapa agora lista câmeras e equipamentos LPR com código,
+              tipo, origem e endereço, respeitando os filtros ativos de camadas
+              e origem. Equipamentos ocultos pelos filtros não aparecem nos
+              resultados. A busca considera o código completo e ignora zeros à
+              esquerda: pesquisar por <strong>123</strong> encontra{' '}
+              <strong>0000123</strong> e <strong>000123</strong>. Quando vários
+              equipamentos compartilham o mesmo código, todos aparecem na lista
+              para escolha.
+            </p>
+            <Image
+              src="https://storage.googleapis.com/rj-civitas-public/assets/busca_mapa_equipamentos.png"
+              alt="Campo de busca do mapa exibindo resultados de LPR e Câmera para o código 0000123, com tipo, origem e endereço"
+              width={353}
+              height={193}
+              className="h-auto w-auto rounded-md"
+            />
+            <p>
+              Ao selecionar um equipamento na lista, o mapa aproxima o ponto e
+              abre o card correspondente (Informações do Equipamento para LPR ou
+              o card da Câmera), com o anel de destaque acompanhando o ícone
+              conforme o zoom e o agrupamento. É possível navegar pelas opções
+              com as setas do teclado, confirmar com <strong>Enter</strong>{' '}
+              (selecionando diretamente quando há resultado único ou mantendo a
+              lista aberta quando há vários) e limpar a busca pelo botão{' '}
+              <strong>×</strong>. As buscas por endereço ou coordenadas
+              continuam exibindo um pin no local selecionado.
             </p>
           </>
         ),
