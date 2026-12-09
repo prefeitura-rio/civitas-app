@@ -1,8 +1,12 @@
 import {
   getApiOutageSnapshot,
+  reportApiOutage,
   resetApiOutageStore,
 } from '@/lib/api-outage-store'
-import { request } from '@/modules/vehicle-intelligence/lib/api'
+import {
+  getRioNeighborhoodGeometry,
+  request,
+} from '@/modules/vehicle-intelligence/lib/api'
 
 const originalFetch = global.fetch
 
@@ -74,6 +78,23 @@ describe('vehicle-intelligence api: outage reporting', () => {
     expect(getApiOutageSnapshot().isOutageActive).toBe(false)
 
     await expect(request('/api/v1/test-network')).rejects.toThrow()
+    expect(getApiOutageSnapshot().isOutageActive).toBe(true)
+  })
+
+  it('does not clear an active outage when a static /data/ asset returns 200', async () => {
+    reportApiOutage()
+
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({ type: 'FeatureCollection', features: [] }),
+    }) as unknown as typeof fetch
+
+    await expect(getRioNeighborhoodGeometry()).resolves.toEqual({
+      type: 'FeatureCollection',
+      features: [],
+    })
     expect(getApiOutageSnapshot().isOutageActive).toBe(true)
   })
 })
