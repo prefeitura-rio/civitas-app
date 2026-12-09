@@ -19,6 +19,20 @@ interface CameraSelectCardProps {
   className?: string
 }
 
+function getSafeStreamingUrl(url?: string | null): string | null {
+  const trimmed = url?.trim()
+  if (!trimmed) return null
+
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? trimmed
+      : null
+  } catch {
+    return null
+  }
+}
+
 export function CameraSelectCard({
   selectedObject,
   setSelectedObject,
@@ -49,11 +63,13 @@ export function CameraSelectCard({
     setSelectedObject(null)
   }, [setSelectedObject])
 
+  const safeStreamingUrl = getSafeStreamingUrl(selectedObject?.streamingUrl)
+
   const handleOpenStreaming = useCallback(() => {
-    if (selectedObject?.streamingUrl) {
-      window.open(selectedObject.streamingUrl, '_blank')
+    if (safeStreamingUrl) {
+      window.open(safeStreamingUrl, '_blank', 'noopener,noreferrer')
     }
-  }, [selectedObject?.streamingUrl])
+  }, [safeStreamingUrl])
   return (
     <Card
       className={cn(
@@ -157,7 +173,7 @@ export function CameraSelectCard({
                 size="sm"
                 className="w-full"
                 onClick={handleOpenStreaming}
-                disabled={!selectedObject?.streamingUrl}
+                disabled={!safeStreamingUrl}
               >
                 Abrir Streaming
               </Button>

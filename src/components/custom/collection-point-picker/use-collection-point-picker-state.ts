@@ -109,6 +109,18 @@ function getCollectionPointSelectionId(point: CollectionPoint) {
   return point.cetRioCode
 }
 
+function getProximityFromViewState(
+  viewState: MapViewState,
+): [number, number] | undefined {
+  if (
+    Number.isFinite(viewState.longitude) &&
+    Number.isFinite(viewState.latitude)
+  ) {
+    return [viewState.longitude, viewState.latitude]
+  }
+  return undefined
+}
+
 function getPickingButton(
   info: PickingInfo<CollectionPoint>,
   event?: { srcEvent?: { button?: number; which?: number } },
@@ -206,6 +218,8 @@ export function useCollectionPointPickerState({
     pitch: 0,
     bearing: 0,
   })
+  const viewStateRef = useRef(viewState)
+  viewStateRef.current = viewState
 
   const sortedCollectionPoints = useMemo(
     () => sortCollectionPoints(collectionPoints),
@@ -589,7 +603,11 @@ export function useCollectionPointPickerState({
     async function loadMapSuggestions(query: string) {
       try {
         setMapSearchError(null)
-        const response = await getPlaces(query)
+        const proximity = getProximityFromViewState(viewStateRef.current)
+        const response = await getPlaces(
+          query,
+          proximity ? { proximity } : undefined,
+        )
         if (isCancelled) return
         setMapSearchSuggestions(response.features ?? [])
       } catch {
@@ -888,7 +906,11 @@ export function useCollectionPointPickerState({
       setIsMapSearchLoading(true)
       setMapSearchError(null)
 
-      const response = await getPlaces(query)
+      const proximity = getProximityFromViewState(viewStateRef.current)
+      const response = await getPlaces(
+        query,
+        proximity ? { proximity } : undefined,
+      )
       const feature = response.features?.[0]
 
       if (!feature) {
@@ -1152,20 +1174,41 @@ export function useCollectionPointPickerState({
     })
   }, [areaDraftPoints])
 
-  const popupHighlightLayer = useMemo(() => {
+  const visiblePopupTarget = useMemo(() => {
     if (!popupState?.point) return null
-    const matching = (collectionPoints ?? []).find(
-      (item) =>
-        getCollectionPointSelectionId(item) ===
-        getCollectionPointSelectionId(popupState.point),
+    const targetId = getCollectionPointSelectionId(popupState.point)
+    return (
+      mapPoints.find(
+        (item) => item === popupState.point && visibleClusterLeaves.has(item),
+      ) ??
+      mapPoints.find(
+        (item) =>
+          getCollectionPointSelectionId(item) === targetId &&
+          visibleClusterLeaves.has(item),
+      ) ??
+      null
     )
-    const target = matching ?? popupState.point
+  }, [mapPoints, popupState, visibleClusterLeaves])
+
+  const visiblePopupState = useMemo(
+    () => (popupState && visiblePopupTarget ? popupState : null),
+    [popupState, visiblePopupTarget],
+  )
+
+  useEffect(() => {
+    if (popupState && !visiblePopupTarget) {
+      setPopupState(null)
+    }
+  }, [popupState, visiblePopupTarget])
+
+  const popupHighlightLayer = useMemo(() => {
+    if (!visiblePopupTarget) return null
     return createRightClickRingLayer(
       `${POINT_LAYER_ID}-right-click-highlight`,
-      target,
+      visiblePopupTarget,
       (point) => pointOffsets.get(point) ?? [point.longitude, point.latitude],
     )
-  }, [collectionPoints, pointOffsets, popupState])
+  }, [pointOffsets, visiblePopupTarget])
 
   const mapLayers = useMemo(
     () =>
@@ -1244,7 +1287,7 @@ export function useCollectionPointPickerState({
     openPicker,
     openPickerWithSelectedList,
     options,
-    popupState,
+    popupState: visiblePopupState,
     previewPoint,
     search,
     selectVisibleCollectionPointIds,
