@@ -138,6 +138,7 @@ describe('CameraSelectCard', () => {
       expect(mockWindowOpen).toHaveBeenCalledWith(
         'https://example.com/stream',
         '_blank',
+        'noopener,noreferrer',
       )
     })
 
@@ -153,6 +154,26 @@ describe('CameraSelectCard', () => {
       expect(button).toBeInTheDocument()
       expect(button).toBeDisabled()
     })
+
+    it.each(['javascript:alert(1)', '   '])(
+      'should disable streaming button and block window.open for unsafe or blank streamingUrl (%s)',
+      (unsafeUrl) => {
+        render(
+          <CameraSelectCard
+            {...defaultProps}
+            selectedObject={{
+              ...mockCamera,
+              streamingUrl: unsafeUrl,
+            }}
+          />,
+        )
+
+        const button = screen.getByRole('button', { name: 'Abrir Streaming' })
+        expect(button).toBeDisabled()
+        fireEvent.click(button)
+        expect(mockWindowOpen).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('positioning and styling', () => {

@@ -1,5 +1,6 @@
 import { WebMercatorViewport } from '@deck.gl/core'
 import { act, renderHook } from '@testing-library/react'
+import type { MouseEvent } from 'react'
 
 import { useCollectionPointPickerState } from '@/components/custom/collection-point-picker/use-collection-point-picker-state'
 import type { CollectionPoint } from '@/models/entities'
@@ -195,5 +196,75 @@ describe('visible collection point selection', () => {
     )
     act(() => result.current.selectVisibleCollectionPointIds())
     expect(result.current.draftValue).not.toContain('MARGIN')
+  })
+
+  it('removes the right-click highlight ring when unchecking a point with showSelectedOnlyInMap active', () => {
+    const initialValue = ['OUTSIDE', 'VISIBLE-1', 'VISIBLE-2']
+    const { result } = renderHook(() =>
+      useCollectionPointPickerState({
+        value: initialValue,
+        onChange,
+      }),
+    )
+
+    act(() => {
+      result.current.openPicker()
+    })
+    act(() => {
+      result.current.handleMapResize(size)
+    })
+    act(() => {
+      result.current.handleViewStateChange({ ...viewport, zoom: 17 })
+      result.current.toggleSelectedOnlyInMap()
+    })
+
+    result.current.mapContainerRef.current = {
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      clientWidth: size.width,
+      clientHeight: size.height,
+    } as unknown as HTMLDivElement
+    result.current.deckRef.current = {
+      pickObject: jest.fn(() => ({ object: visiblePoints[0] })),
+    } as unknown as NonNullable<typeof result.current.deckRef.current>
+
+    act(() => {
+      result.current.handleMapContextMenu({
+        preventDefault: jest.fn(),
+        clientX: 120,
+        clientY: 140,
+      } as unknown as MouseEvent<HTMLDivElement>)
+    })
+
+    expect(result.current.popupState?.point).toEqual(visiblePoints[0])
+    expect(
+      result.current.mapLayers.find(
+        (layer) =>
+          layer?.id ===
+          'collection-point-picker-point-layer-right-click-highlight',
+      )?.props.data,
+    ).toEqual([visiblePoints[0]])
+
+    act(() => result.current.toggleDraftId('VISIBLE-2'))
+    expect(result.current.popupState?.point).toEqual(visiblePoints[0])
+    expect(
+      result.current.mapLayers.find(
+        (layer) =>
+          layer?.id ===
+          'collection-point-picker-point-layer-right-click-highlight',
+      )?.props.data,
+    ).toEqual([visiblePoints[0]])
+
+    act(() => result.current.toggleDraftId('VISIBLE-1'))
+    expect(result.current.popupState).toBeNull()
+    expect(
+      result.current.mapLayers.find(
+        (layer) =>
+          layer?.id ===
+          'collection-point-picker-point-layer-right-click-highlight',
+      ),
+    ).toBeUndefined()
+
+    act(() => result.current.toggleDraftId('VISIBLE-1'))
+    expect(result.current.popupState).toBeNull()
   })
 })
