@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import axios from 'axios'
+import { useQuery } from '@tanstack/react-query'
 import type { Feature } from 'geojson'
 import { Search, X } from 'lucide-react'
 import {
@@ -16,10 +16,10 @@ import {
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { useDebounce } from '@/components/custom/multiselect-with-search'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { useDebounce } from '@/hooks/use-debounce'
 import { getPlaces } from '@/http/mapbox/get-places'
 import { getReversePlaces } from '@/http/mapbox/get-reverse-places'
 import { cn } from '@/lib/utils'
@@ -53,6 +53,7 @@ type ValidPlaceSuggestion = {
   latitude: number
 }
 
+const EMPTY_PLACES: ValidPlaceSuggestion[] = []
 const noop = () => {}
 
 function parseFiniteCoordinate(value: unknown): number | null {
@@ -95,16 +96,6 @@ function getFeatureCoordinates(feature: Feature): [number, number] | null {
   return null
 }
 
-function isCanceledRequest(error: unknown, signal: AbortSignal) {
-  if (signal.aborted || axios.isCancel(error)) return true
-  const err = error as { name?: string; code?: string } | null
-  return (
-    err?.name === 'CanceledError' ||
-    err?.name === 'AbortError' ||
-    err?.code === 'ERR_CANCELED'
-  )
-}
-
 function getPlaceLabel(
   feature: Feature,
   latitude: number,
@@ -128,6 +119,7 @@ interface SearchBoxProps {
   isVisible: boolean
   setIsVisible: Dispatch<SetStateAction<boolean>>
   setViewport: (props: SetViewportProps) => void
+  getProximity?: () => [number, number] | undefined
   onSubmit?: (props: SearchForm) => void
   placeHolder?: string
   radars?: CollectionPoint[]
@@ -144,6 +136,7 @@ export const SearchBox = memo(function SearchBox({
   setAddressMarker,
   setIsVisible,
   setViewport,
+  getProximity,
   onSubmit,
   radars,
   cameras,
@@ -154,13 +147,10 @@ export const SearchBox = memo(function SearchBox({
   selectCamera = noop,
   placeHolder,
 }: SearchBoxProps) {
-  const [suggestions, setSuggestions] = useState<Feature[]>([])
   const [openSuggestions, setOpenSuggestions] = useState(false)
-  const [searchMessage, setSearchMessage] = useState<string | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
+  const [isUserSearchActive, setIsUserSearchActive] = useState(false)
 
-  const shouldGeocodeRef = useRef(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listboxId = useId()
 
@@ -252,24 +242,116 @@ export const SearchBox = memo(function SearchBox({
     cameraPositions,
   ])
 
-  const validPlaces = useMemo<ValidPlaceSuggestion[]>(
+  const hasEquipmentSuggestions = equipmentSuggestions.length > 0
+  const trimmedDebouncedAddress = debouncedAddress?.trim() ?? ''
+  const activeGeocodeQuery =
+    isUserSearchActive &&
+    openSuggestions &&
+    trimmedDebouncedAddress.length > 0 &&
+    address === debouncedAddress &&
+    !hasEquipmentSuggestions
+      ? trimmedDebouncedAddress
+      : null
+
+  const activeCoordinates = useMemo(
+    () => (activeGeocodeQuery ? parseCoordinates(activeGeocodeQuery) : null),
+    [activeGeocodeQuery],
+  )
+
+  const activeProximity = useMemo<[number, number] | undefined>(() => {
+    if (!activeGeocodeQuery || activeCoordinates) return undefined
+    const coords = getProximity?.()
+    if (
+      Array.isArray(coords) &&
+      coords.length === 2 &&
+      Number.isFinite(coords[0]) &&
+      Number.isFinite(coords[1])
+    ) {
+      return coords
+    }
+    return undefined
+  }, [activeGeocodeQuery, activeCoordinates, getProximity])
+
+  const proximityKey = useMemo(
     () =>
-      suggestions.reduce<ValidPlaceSuggestion[]>((acc, feature) => {
-        const coords = getFeatureCoordinates(feature)
+      activeProximity
+        ? `${activeProximity[0].toFixed(2)},${activeProximity[1].toFixed(2)}`
+        : null,
+    [activeProximity],
+  )
+
+  const geocodeQuery = useQuery<ValidPlaceSuggestion[]>({
+    queryKey: ['mapbox-search', activeGeocodeQuery, proximityKey],
+    enabled: Boolean(activeGeocodeQuery),
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      if (!activeGeocodeQuery) return []
+
+      const data = activeCoordinates
+        ? await getReversePlaces(
+            activeCoordinates.latitude,
+            activeCoordinates.longitude,
+            signal,
+          )
+        : await getPlaces(activeGeocodeQuery, {
+            signal,
+            proximity: activeProximity,
+          })
+
+      const features = Array.isArray(data?.features) ? data.features : []
+
+      return features.reduce<ValidPlaceSuggestion[]>((acc, feature) => {
+        const normalizedFeature = activeCoordinates
+          ? {
+              ...feature,
+              properties: {
+                ...feature.properties,
+                coordinates: activeCoordinates,
+              },
+            }
+          : feature
+        const coords = getFeatureCoordinates(normalizedFeature)
         if (!coords) return acc
         const [longitude, latitude] = coords
         acc.push({
-          feature,
-          address: getPlaceLabel(feature, latitude, longitude),
+          feature: normalizedFeature,
+          address: getPlaceLabel(normalizedFeature, latitude, longitude),
           longitude,
           latitude,
         })
         return acc
-      }, []),
-    [suggestions],
+      }, [])
+    },
+  })
+
+  const validPlaces = useMemo(
+    () =>
+      activeGeocodeQuery ? (geocodeQuery.data ?? EMPTY_PLACES) : EMPTY_PLACES,
+    [activeGeocodeQuery, geocodeQuery.data],
   )
 
-  const hasEquipmentSuggestions = equipmentSuggestions.length > 0
+  const isSearching = Boolean(activeGeocodeQuery) && geocodeQuery.isFetching
+  const searchMessage = useMemo(() => {
+    if (!activeGeocodeQuery || geocodeQuery.isFetching) return null
+    if (geocodeQuery.isError) {
+      return 'Não foi possível buscar endereços. Tente novamente.'
+    }
+    if (geocodeQuery.isSuccess && validPlaces.length === 0) {
+      return 'Nenhum endereço encontrado.'
+    }
+    return null
+  }, [
+    activeGeocodeQuery,
+    geocodeQuery.isError,
+    geocodeQuery.isFetching,
+    geocodeQuery.isSuccess,
+    validPlaces.length,
+  ])
+
   const hasSuggestions =
     hasEquipmentSuggestions ||
     validPlaces.length > 0 ||
@@ -295,73 +377,8 @@ export const SearchBox = memo(function SearchBox({
     }
   }, [activeOptionId, openSuggestions])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setSuggestions([])
-    setSearchMessage(null)
-
-    const getData = async (query: string) => {
-      setIsSearching(true)
-      try {
-        const coordinates = parseCoordinates(query)
-        const data = coordinates
-          ? await getReversePlaces(
-              coordinates.latitude,
-              coordinates.longitude,
-              controller.signal,
-            )
-          : await getPlaces(query, controller.signal)
-        if (controller.signal.aborted) return
-
-        const normalizedFeatures = data.features
-          .map((feature) =>
-            coordinates
-              ? {
-                  ...feature,
-                  properties: { ...feature.properties, coordinates },
-                }
-              : feature,
-          )
-          .filter((feature) => getFeatureCoordinates(feature) !== null)
-
-        setSuggestions(normalizedFeatures)
-        if (!normalizedFeatures.length) {
-          setSearchMessage('Nenhum endereço encontrado.')
-        }
-      } catch (error) {
-        if (isCanceledRequest(error, controller.signal)) {
-          return
-        }
-        console.error(error)
-        setSuggestions([])
-        setSearchMessage('Não foi possível buscar endereços. Tente novamente.')
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsSearching(false)
-        }
-      }
-    }
-
-    if (
-      shouldGeocodeRef.current &&
-      debouncedAddress &&
-      address === debouncedAddress &&
-      debouncedAddress.trim().length > 0 &&
-      !hasEquipmentSuggestions
-    ) {
-      getData(debouncedAddress)
-    } else {
-      setSuggestions([])
-      setIsSearching(false)
-    }
-
-    return () => {
-      controller.abort()
-    }
-  }, [address, debouncedAddress, hasEquipmentSuggestions])
-
   function selectEquipment(equipment: EquipmentSuggestion) {
-    shouldGeocodeRef.current = false
+    setIsUserSearchActive(false)
     setValue('address', equipment.code)
     setViewport({
       zoom: 18,
@@ -370,9 +387,6 @@ export const SearchBox = memo(function SearchBox({
     })
     setAddressMarker(null)
     setIsVisible(false)
-    setSuggestions([])
-    setSearchMessage(null)
-    setIsSearching(false)
     setOpenSuggestions(false)
     setActiveIndex(-1)
     if (equipment.type === 'LPR') {
@@ -389,7 +403,7 @@ export const SearchBox = memo(function SearchBox({
   }
 
   function selectPlace(place: ValidPlaceSuggestion) {
-    shouldGeocodeRef.current = false
+    setIsUserSearchActive(false)
     setValue('address', place.address)
     setViewport({
       zoom: 14.15,
@@ -402,20 +416,14 @@ export const SearchBox = memo(function SearchBox({
     })
     setIsVisible(true)
     setOpenSuggestions(false)
-    setSuggestions([])
-    setSearchMessage(null)
-    setIsSearching(false)
     setActiveIndex(-1)
   }
 
   function handleClear() {
-    shouldGeocodeRef.current = false
+    setIsUserSearchActive(false)
     reset({ address: '' })
     setAddressMarker(null)
     setIsVisible(false)
-    setSuggestions([])
-    setSearchMessage(null)
-    setIsSearching(false)
     setOpenSuggestions(false)
     setActiveIndex(-1)
     inputRef.current?.focus()
@@ -450,7 +458,7 @@ export const SearchBox = memo(function SearchBox({
     'address',
     {
       onChange: () => {
-        shouldGeocodeRef.current = true
+        setIsUserSearchActive(true)
         setOpenSuggestions(true)
         setActiveIndex(-1)
       },
@@ -460,12 +468,7 @@ export const SearchBox = memo(function SearchBox({
   const showClearButton = Boolean(address?.trim()) || isVisible
 
   return (
-    <Card
-      className={cn(
-        'w-[21.125rem]',
-        !hasSuggestions || !openSuggestions ? '' : 'rounded-b-none',
-      )}
-    >
+    <Card className="w-full">
       <form
         onSubmit={handleSubmit((values) => {
           if (openSuggestions && activeIndex >= 0) {
@@ -498,8 +501,16 @@ export const SearchBox = memo(function SearchBox({
           }
         }}
       >
-        <div className="relative flex w-[21rem] items-center">
-          <Search className="absolute left-2 h-4 w-4" aria-hidden="true" />
+        <div
+          className={cn(
+            'relative flex w-full items-center rounded-md [&:has(>input:focus-visible)]:ring-2 [&:has(>input:focus-visible)]:ring-ring [&:has(>input:focus-visible)]:ring-offset-1 [&:has(>input:focus-visible)]:ring-offset-background',
+            hasSuggestions && openSuggestions && 'rounded-b-none',
+          )}
+        >
+          <Search
+            className="absolute left-2 h-4 w-4 text-foreground/75"
+            aria-hidden="true"
+          />
           <Input
             {...addressFieldProps}
             ref={(element) => {
@@ -540,18 +551,12 @@ export const SearchBox = memo(function SearchBox({
           )}
         >
           {!hasEquipmentSuggestions && isSearching && (
-            <p
-              role="status"
-              className="px-2 py-2 text-sm text-muted-foreground"
-            >
+            <p role="status" className="px-2 py-2 text-sm text-foreground/75">
               Buscando endereços...
             </p>
           )}
           {!hasEquipmentSuggestions && !isSearching && searchMessage && (
-            <p
-              role="status"
-              className="px-2 py-2 text-sm text-muted-foreground"
-            >
+            <p role="status" className="px-2 py-2 text-sm text-foreground/75">
               {searchMessage}
             </p>
           )}
@@ -568,56 +573,74 @@ export const SearchBox = memo(function SearchBox({
               <div role="group" aria-label="Equipamentos encontrados">
                 <p
                   aria-hidden="true"
-                  className="px-2 py-1 text-xs font-semibold text-muted-foreground"
+                  className="px-2 py-1 text-xs font-semibold text-foreground/75"
                 >
                   Equipamentos ({equipmentSuggestions.length})
                 </p>
-                {equipmentSuggestions.map((equipment, index) => (
-                  <button
-                    key={`${equipment.type}-${equipment.origin}-${equipment.code}-${index}`}
-                    id={`${listboxId}-option-${index}`}
-                    type="button"
-                    role="option"
-                    aria-selected={activeIndex === index}
-                    className={cn(
-                      'flex w-full flex-col rounded-lg p-2 text-left hover:bg-accent focus:bg-accent',
-                      activeIndex === index && 'bg-accent',
-                    )}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => selectEquipment(equipment)}
-                  >
-                    <span className="font-medium">
-                      {equipment.code} · {equipment.type} · {equipment.origin}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {equipment.location || 'Endereço não informado'}
-                    </span>
-                  </button>
-                ))}
+                {equipmentSuggestions.map((equipment, index) => {
+                  const isActive = activeIndex === index
+                  return (
+                    <button
+                      key={`${equipment.type}-${equipment.origin}-${equipment.code}-${index}`}
+                      id={`${listboxId}-option-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      className={cn(
+                        'group flex w-full flex-col rounded-lg p-2 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus-visible:outline-none',
+                        isActive && 'bg-accent text-accent-foreground',
+                      )}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => selectEquipment(equipment)}
+                    >
+                      <span className="break-words text-sm font-medium">
+                        {equipment.code} · {equipment.type} · {equipment.origin}
+                      </span>
+                      <span
+                        className={cn(
+                          'break-words text-xs text-foreground/75 group-hover:text-accent-foreground/90 group-focus:text-accent-foreground/90 group-focus-visible:text-accent-foreground/90',
+                          isActive && 'text-accent-foreground/90',
+                        )}
+                      >
+                        {equipment.location || 'Endereço não informado'}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             )}
             {!hasEquipmentSuggestions &&
-              validPlaces.map((place, index) => (
-                <button
-                  key={`${place.address}-${place.latitude}-${place.longitude}-${index}`}
-                  id={`${listboxId}-option-${index}`}
-                  type="button"
-                  role="option"
-                  aria-selected={activeIndex === index}
-                  className={cn(
-                    'flex w-full flex-col rounded-lg p-2 text-left hover:bg-accent focus:bg-accent',
-                    activeIndex === index && 'bg-accent',
-                  )}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectPlace(place)}
-                >
-                  <span className="font-medium">{place.address}</span>
-                  <span className="text-xs text-muted-foreground">
-                    Lat: {place.latitude.toFixed(6)}, Lon:{' '}
-                    {place.longitude.toFixed(6)}
-                  </span>
-                </button>
-              ))}
+              validPlaces.map((place, index) => {
+                const isActive = activeIndex === index
+                return (
+                  <button
+                    key={`${place.address}-${place.latitude}-${place.longitude}-${index}`}
+                    id={`${listboxId}-option-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    className={cn(
+                      'group flex w-full flex-col rounded-lg p-2 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus-visible:outline-none',
+                      isActive && 'bg-accent text-accent-foreground',
+                    )}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => selectPlace(place)}
+                  >
+                    <span className="break-words text-sm font-medium">
+                      {place.address}
+                    </span>
+                    <span
+                      className={cn(
+                        'break-words text-xs text-foreground/75 group-hover:text-accent-foreground/90 group-focus:text-accent-foreground/90 group-focus-visible:text-accent-foreground/90',
+                        isActive && 'text-accent-foreground/90',
+                      )}
+                    >
+                      Lat: {place.latitude.toFixed(6)}, Lon:{' '}
+                      {place.longitude.toFixed(6)}
+                    </span>
+                  </button>
+                )
+              })}
           </div>
         </div>
       </form>

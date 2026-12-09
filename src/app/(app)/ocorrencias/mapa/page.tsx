@@ -1,5 +1,6 @@
 'use client'
 import { DeckGL } from '@deck.gl/react'
+import { useCallback, useRef } from 'react'
 import ReactMapGL from 'react-map-gl'
 
 import { config } from '@/config'
@@ -17,6 +18,17 @@ export default function Map() {
     setViewport,
     layers: { reports, addressMarker },
   } = useReportsMap()
+
+  const viewportRef = useRef(viewport)
+  viewportRef.current = viewport
+
+  const getProximity = useCallback((): [number, number] | undefined => {
+    const { longitude, latitude } = viewportRef.current ?? {}
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      return undefined
+    }
+    return [longitude, latitude]
+  }, [])
 
   const bounds = mapRef.current?.getBounds()?.toArray()?.flat() ?? [
     -180, -85, 180, 85,
@@ -59,12 +71,13 @@ export default function Map() {
           touchPitch={false}
           maxPitch={0}
         />
-        <div className="absolute-x-centered top-2 z-50 w-64">
+        <div className="absolute-x-centered top-2 z-50 w-[min(21.125rem,calc(100vw-2rem))]">
           <SearchBox
             isVisible={addressMarker.layerStates.isVisible}
             setIsVisible={addressMarker.layerStates.setIsVisible}
             setAddressMarker={addressMarker.layerStates.setAddressMarker}
             setViewport={setViewport}
+            getProximity={getProximity}
           />
         </div>
         <MapActions />

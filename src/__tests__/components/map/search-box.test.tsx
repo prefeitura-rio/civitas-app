@@ -59,6 +59,10 @@ describe('SearchBox', () => {
     mockSetRadarInfoMode.mockClear()
   })
 
+  afterEach(() => {
+    queryClient.clear()
+  })
+
   const createWrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
@@ -139,11 +143,14 @@ describe('SearchBox', () => {
       await act(async () => {
         jest.advanceTimersByTime(1)
       })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
       expect(mockGetPlaces).toHaveBeenCalledTimes(1)
-      expect(mockGetPlaces).toHaveBeenCalledWith(
-        'Rua da Assembleia',
-        expect.any(AbortSignal),
-      )
+      expect(mockGetPlaces).toHaveBeenCalledWith('Rua da Assembleia', {
+        signal: expect.any(AbortSignal),
+        proximity: undefined,
+      })
       expect(
         screen.getByText(mockSuggestions[0].properties!.full_address),
       ).toBeVisible()
@@ -474,10 +481,10 @@ describe('SearchBox', () => {
     ).toBeVisible()
     const outsideAddress = await screen.findByText('Endereço em Nilópolis')
     expect(outsideAddress).toBeVisible()
-    expect(mockGetPlaces).toHaveBeenCalledWith(
-      'Endereço',
-      expect.any(AbortSignal),
-    )
+    expect(mockGetPlaces).toHaveBeenCalledWith('Endereço', {
+      signal: expect.any(AbortSignal),
+      proximity: undefined,
+    })
     fireEvent.click(outsideAddress)
     expect(mockSetAddressMarker).toHaveBeenCalledWith({
       longitude: -43.413889,
@@ -841,6 +848,9 @@ describe('SearchBox', () => {
       await act(async () => {
         jest.advanceTimersByTime(400)
       })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
       expect(mockGetPlaces).toHaveBeenCalledTimes(1)
 
       const option = await screen.findByRole('option', {
@@ -918,8 +928,11 @@ describe('SearchBox', () => {
     let rejectFirst!: (reason?: unknown) => void
     let capturedFirstSignal: AbortSignal | undefined
     mockGetPlaces
-      .mockImplementationOnce((_query, signal) => {
-        capturedFirstSignal = signal
+      .mockImplementationOnce((_query, signalOrOptions) => {
+        capturedFirstSignal =
+          signalOrOptions instanceof AbortSignal
+            ? signalOrOptions
+            : signalOrOptions?.signal
         return new Promise((_resolve, reject) => {
           rejectFirst = reject
         })
@@ -976,6 +989,9 @@ describe('SearchBox', () => {
 
       await act(async () => {
         jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
       })
 
       expect(
@@ -1302,6 +1318,300 @@ describe('SearchBox', () => {
       ).toBe(false)
     } finally {
       consoleErrorSpy.mockRestore()
+    }
+  })
+
+  it('reuses cached geocoding results without calling getPlaces twice for repeated searches', async () => {
+    jest.useFakeTimers()
+    mockGetPlaces.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+
+    const { unmount } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByRole('combobox')
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: 'Avenida Cache' } })
+
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
+
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+      expect(
+        screen.getByText(mockSuggestions[0].properties!.full_address),
+      ).toBeVisible()
+
+      fireEvent.change(input, { target: { value: '' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      expect(
+        screen.queryByText(mockSuggestions[0].properties!.full_address),
+      ).not.toBeInTheDocument()
+
+      fireEvent.change(input, { target: { value: 'Avenida Cache' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
+
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+      expect(
+        screen.getByText(mockSuggestions[0].properties!.full_address),
+      ).toBeVisible()
+    } finally {
+      unmount()
+      jest.useRealTimers()
+    }
+  })
+
+  it('forwards proximity from getProximity to getPlaces without breaking memoization', async () => {
+    jest.useFakeTimers()
+    mockGetPlaces.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+    const getProximity = jest.fn((): [number, number] => [-43.1924, -22.9123])
+
+    const { rerender, unmount } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        getProximity={getProximity}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByRole('combobox')
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: 'Rua do Catete' } })
+
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
+
+      expect(getProximity).toHaveBeenCalledTimes(1)
+      expect(mockGetPlaces).toHaveBeenCalledWith('Rua do Catete', {
+        signal: expect.any(AbortSignal),
+        proximity: [-43.1924, -22.9123],
+      })
+
+      rerender(
+        <SearchBox
+          isVisible={false}
+          setAddressMarker={mockSetAddressMarker}
+          setIsVisible={mockSetIsVisible}
+          setViewport={mockSetViewport}
+          getProximity={getProximity}
+        />,
+      )
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+    } finally {
+      unmount()
+      jest.useRealTimers()
+    }
+  })
+
+  it('uses responsive w-full layout, preserves Card rounded corners, and applies accessible focus and active contrast styles', async () => {
+    const user = userEvent.setup()
+    mockGetPlaces.mockResolvedValueOnce({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+
+    const { container } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const card = container.firstChild as HTMLElement
+    expect(card).toHaveClass('w-full')
+    expect(card).not.toHaveClass('w-[21.125rem]')
+    expect(card).not.toHaveClass('rounded-b-none')
+
+    const input = screen.getByRole('combobox')
+    const inputContainer = input.parentElement as HTMLElement
+    expect(inputContainer).toHaveClass(
+      'w-full',
+      '[&:has(>input:focus-visible)]:ring-2',
+      '[&:has(>input:focus-visible)]:ring-ring',
+    )
+
+    await user.type(input, 'Avenida')
+    const options = await screen.findAllByRole('option')
+    expect(card).not.toHaveClass('rounded-b-none')
+
+    const firstSubtitle = options[0].querySelectorAll('span')[1]
+    expect(options[0].querySelectorAll('span')[0]).toHaveClass(
+      'text-sm',
+      'font-medium',
+      'break-words',
+    )
+    expect(firstSubtitle).toHaveClass('text-foreground/75')
+
+    await user.keyboard('{ArrowDown}')
+    expect(options[0]).toHaveClass('bg-accent', 'text-accent-foreground')
+    expect(firstSubtitle).toHaveClass('text-accent-foreground/90')
+  })
+
+  it('reuses cache within the same 2-decimal proximity bucket and refetches for a different bucket', async () => {
+    jest.useFakeTimers()
+    mockGetPlaces.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+    let currentProximity: [number, number] = [-43.1924, -22.9123]
+    const getProximity = jest.fn(() => currentProximity)
+
+    const { unmount } = render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        getProximity={getProximity}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByRole('combobox')
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: 'Rua Bucket' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+
+      fireEvent.change(input, { target: { value: '' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+
+      currentProximity = [-43.1911, -22.9149]
+      fireEvent.change(input, { target: { value: 'Rua Bucket' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
+      expect(mockGetPlaces).toHaveBeenCalledTimes(1)
+
+      fireEvent.change(input, { target: { value: '' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+
+      currentProximity = [-43.36, -23.0]
+      fireEvent.change(input, { target: { value: 'Rua Bucket' } })
+      await act(async () => {
+        jest.advanceTimersByTime(400)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(0)
+      })
+      expect(mockGetPlaces).toHaveBeenCalledTimes(2)
+      expect(mockGetPlaces).toHaveBeenLastCalledWith('Rua Bucket', {
+        signal: expect.any(AbortSignal),
+        proximity: [-43.36, -23.0],
+      })
+    } finally {
+      unmount()
+      jest.useRealTimers()
+    }
+  })
+
+  it('does not call getProximity when reverse geocoding coordinates', async () => {
+    jest.mocked(getReversePlaces).mockResolvedValueOnce({
+      type: 'FeatureCollection',
+      features: mockSuggestions,
+    })
+    const getProximity = jest.fn((): [number, number] => [-43.1924, -22.9123])
+
+    render(
+      <SearchBox
+        isVisible={false}
+        setAddressMarker={mockSetAddressMarker}
+        setIsVisible={mockSetIsVisible}
+        setViewport={mockSetViewport}
+        getProximity={getProximity}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '-22.9068, -43.1729' } })
+
+    expect(
+      await screen.findByText(mockSuggestions[0].properties!.full_address),
+    ).toBeVisible()
+    expect(getProximity).not.toHaveBeenCalled()
+    expect(mockGetPlaces).not.toHaveBeenCalled()
+  })
+
+  it('does not query Mapbox in the background after blur when hiding the equipment layer', async () => {
+    jest.useFakeTimers()
+    const baseProps = {
+      isVisible: false,
+      setAddressMarker: mockSetAddressMarker,
+      setIsVisible: mockSetIsVisible,
+      setViewport: mockSetViewport,
+      radars: [equipment],
+    }
+    const { rerender, unmount } = render(
+      <SearchBox {...baseProps} visibleRadars={[equipment]} />,
+      { wrapper: createWrapper },
+    )
+
+    try {
+      const input = screen.getByRole('combobox')
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: '2573' } })
+      expect(screen.getByText('Equipamentos (1)')).toBeVisible()
+
+      fireEvent.blur(input)
+
+      rerender(<SearchBox {...baseProps} visibleRadars={[]} />)
+
+      await act(async () => {
+        jest.advanceTimersByTime(500)
+      })
+      expect(mockGetPlaces).not.toHaveBeenCalled()
+    } finally {
+      unmount()
+      jest.useRealTimers()
     }
   })
 })

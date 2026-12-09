@@ -37,6 +37,16 @@ export function Map() {
   } = useMap()
 
   const mapState = useMapState({ mapRef, deckRef })
+  const viewportRef = useRef(mapState.viewport)
+  viewportRef.current = mapState.viewport
+
+  const getProximity = useCallback((): [number, number] | undefined => {
+    const { longitude, latitude } = viewportRef.current ?? {}
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      return undefined
+    }
+    return [longitude, latitude]
+  }, [])
   const mapLayers = useMapLayers()
   const { mapSize, handleResize } = useMapSize()
   const handleMapResize = useCallback(
@@ -103,12 +113,13 @@ export function Map() {
           maxPitch={0}
         />
       </DeckGL>
-      <div className="absolute-x-centered top-2 z-50 w-64">
+      <div className="absolute-x-centered top-2 z-50 w-[min(21.125rem,calc(100vw-2rem))]">
         <SearchBox
           isVisible={mapLayers.isAddressVisible}
           setIsVisible={mapLayers.setIsAddressVisible}
           setAddressMarker={mapLayers.setAddressMarker}
           setViewport={mapState.setViewport}
+          getProximity={getProximity}
           radars={mapLayers.radars}
           cameras={mapLayers.cameras}
           visibleRadars={mapLayers.searchRadars}
