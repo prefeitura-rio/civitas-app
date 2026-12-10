@@ -21,6 +21,8 @@ import { Input } from '@/components/ui/input'
 import {
   getTicketsDashboard,
   type TicketDashboardFilters,
+  type TicketDashboardItem,
+  type TicketDashboardResponse,
 } from '@/http/tickets/get-tickets-dashboard'
 import { getApiErrorMessage } from '@/utils/error-handlers'
 
@@ -32,48 +34,10 @@ import {
 } from './components/filter/tickets-general-list-filters'
 import styles from './tickets-general-list.module.css'
 
-type DashboardServiceTag = {
-  label: string
-}
-
 const LEVANTAMENTO_PREVIO_TIPO_NOME = 'Levantamento Prévio'
 
 const SEARCH_TOOLTIP_TEXT =
   'Buscar por nº interno, requisitante, demandante, ofício, procedimento, ponto focal, equipe, responsável, comentários, relatório da demanda, placa, orientações ou observações'
-
-type DashboardItem = {
-  id: string
-  internal_number: number
-  ticket: string
-  created_at?: string | null
-  status: string
-  requester_operation: string
-  team?: string | null
-  assignee: string
-  priority: string
-  overdue_days: number
-  services: DashboardServiceTag[]
-  ticket_type_name?: string | null
-}
-
-type DashboardSection = {
-  total: number
-  items: DashboardItem[]
-}
-
-type TicketDashboardResponse = {
-  pending: DashboardSection | null
-  restricted: DashboardSection | null
-  awaiting_adjunct_review: DashboardSection | null
-  awaiting_administrative_review: DashboardSection | null
-  blocked: DashboardSection | null
-  open: number
-  urgent: DashboardSection | null
-  overdue: DashboardSection | null
-  total: number
-  period_days: number
-  overdue_after_days: number
-}
 
 type PeriodOption = {
   label: string
@@ -129,31 +93,34 @@ function triggerCsvDownload(csv: string, filename: string) {
   URL.revokeObjectURL(url)
 }
 
-function formatDashboardDataCriacao(item: DashboardItem): string {
+function formatDashboardDataCriacao(item: TicketDashboardItem): string {
   const raw = item.created_at?.trim()
   return raw && raw.length > 0 ? raw : '—'
 }
 
-function formatDashboardServicos(item: DashboardItem): string {
-  return item.services.map((s) => s.label).join('; ')
+function formatDashboardServicos(item: TicketDashboardItem): string {
+  return (item.services ?? []).map((s) => s.label).join('; ')
 }
 
-function formatDashboardPriorityCell(item: DashboardItem): string {
+function formatDashboardPriorityCell(item: TicketDashboardItem): string {
   return normalizePriority(item.priority) ?? item.priority?.trim() ?? ''
 }
 
-function collectDashboardExportRows(
+export function collectDashboardExportRows(
   payload: TicketDashboardResponse,
-): DashboardItem[] {
-  const rows: DashboardItem[] = []
+): TicketDashboardItem[] {
+  const rows: TicketDashboardItem[] = []
   for (const section of sections) {
     const block = payload[section.key]
-    if (block?.items?.length) rows.push(...block.items)
+    if (block?.items?.length) {
+      rows.push(...block.items.filter((item) => !item.is_canary))
+    }
   }
   return rows
 }
 
-function buildDashboardCsv(rows: DashboardItem[]): string {
+export function buildDashboardCsv(rows: TicketDashboardItem[]): string {
+  const exportRows = rows.filter((item) => !item.is_canary)
   const header = [
     'CHAMADO',
     'DATA CRIAÇÃO',
@@ -166,7 +133,7 @@ function buildDashboardCsv(rows: DashboardItem[]): string {
     .map(escapeCsvCell)
     .join(',')
 
-  const body = rows
+  const body = exportRows
     .map((item) =>
       [
         item.ticket,
@@ -187,15 +154,15 @@ function buildDashboardCsv(rows: DashboardItem[]): string {
 
 function normalizePriority(priority: string) {
   const value = priority?.trim().toUpperCase()
-  if (value === null) return ''
+  if (!value) return ''
 
   if (value === 'URGENTE') return 'Urgente'
   if (value === 'ALTA') return 'Alta'
   if (value === 'ROTINA') return 'Rotina'
 }
 
-function getPriorityBadgeValue(item: DashboardItem) {
-  return item.overdue_days > 0 ? item.overdue_days : null
+function getPriorityBadgeValue(item: TicketDashboardItem) {
+  return (item.overdue_days ?? 0) > 0 ? item.overdue_days : null
 }
 
 /** Cores do count ao lado da priority: 1–15 verde, 16–24 amarelo, ≥25 vermelho */
@@ -205,7 +172,7 @@ function getPriorityCountBadgeClass(count: number) {
   return styles.priorityDangerBadge
 }
 
-function isLevantamentoPrevioTipo(item: DashboardItem) {
+function isLevantamentoPrevioTipo(item: TicketDashboardItem) {
   return item.ticket_type_name?.trim() === LEVANTAMENTO_PREVIO_TIPO_NOME
 }
 
@@ -219,7 +186,7 @@ function DashboardSectionTable({
 }: {
   title: string
   total: number
-  items: DashboardItem[]
+  items: TicketDashboardItem[]
   isOpen: boolean
   onToggle: () => void
   showWarningIcon?: boolean
@@ -254,19 +221,26 @@ function DashboardSectionTable({
 
             <tbody>
               {items.map((item) => {
-                const previewLabels = item.services.slice(0, 2)
+                const isCanary = Boolean(item.is_canary)
+                const services = item.services ?? []
+                const previewLabels = services.slice(0, 2)
                 const extraCount = Math.max(
-                  item.services.length - previewLabels.length,
+                  services.length - previewLabels.length,
                   0,
                 )
                 const badgeValue = getPriorityBadgeValue(item)
 
                 return (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    style={isCanary ? { display: 'none' } : undefined}
+                    aria-hidden={isCanary ? true : undefined}
+                  >
                     <td>
                       <Link
                         href={`/demandas/${encodeURIComponent(item.id)}`}
                         className={styles.chamadoLink}
+                        tabIndex={isCanary ? -1 : undefined}
                       >
                         {item.ticket}
                       </Link>
@@ -323,20 +297,18 @@ function DashboardSectionTable({
 
                             <div className={styles.extraTooltip}>
                               <div className={styles.extraTooltipContent}>
-                                {item.services
-                                  .slice(2)
-                                  .map((service, index) => (
-                                    <span
-                                      key={`${item.id}-extra-${service.label}-${index}`}
-                                      className={`${styles.serviceTag} ${getServiceTagClass(service.label)}`}
-                                    >
-                                      <Tag
-                                        className={styles.serviceTagIcon}
-                                        strokeWidth={2}
-                                      />
-                                      {service.label}
-                                    </span>
-                                  ))}
+                                {services.slice(2).map((service, index) => (
+                                  <span
+                                    key={`${item.id}-extra-${service.label}-${index}`}
+                                    className={`${styles.serviceTag} ${getServiceTagClass(service.label)}`}
+                                  >
+                                    <Tag
+                                      className={styles.serviceTagIcon}
+                                      strokeWidth={2}
+                                    />
+                                    {service.label}
+                                  </span>
+                                ))}
                               </div>
                             </div>
                           </div>
@@ -498,9 +470,7 @@ export function TicketsGeneralList() {
   const handleExportCsv = useCallback(async () => {
     setIsExporting(true)
     try {
-      const fresh = (await getTicketsDashboard(
-        dashboardPayload,
-      )) as TicketDashboardResponse
+      const fresh = await getTicketsDashboard(dashboardPayload)
       const rows = collectDashboardExportRows(fresh)
       if (rows.length === 0) {
         toast.message('Nenhum chamado para exportar com os filtros atuais.')
