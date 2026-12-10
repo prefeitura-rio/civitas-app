@@ -36,6 +36,7 @@ export type TicketArchiveListItem = {
   services: string[]
   status: string
   sei_filled?: boolean
+  is_canary?: boolean
 }
 
 export type TicketArchivePageOut = {
