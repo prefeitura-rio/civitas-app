@@ -4,14 +4,22 @@ import { cookies } from 'next/headers'
 
 import { persistTicketModulePermissions } from '@/auth/persist-ticket-permissions'
 import {
+  AUTH_UPSTREAM_TIMEOUT_MS,
   clearSessionCookies,
   getSessionCookieName,
+  isTransientUpstreamStatus,
   serializeAccessToken,
   serializeSession,
   validateAndRefreshSession,
 } from '@/auth/session'
 import { config } from '@/config'
 import { TICKET_MODULE_PERMISSIONS_COOKIE } from '@/http/tickets/ticket-module-permissions-me'
+import {
+  readResponseErrorCode,
+  shouldEndSession,
+  USER_DEACTIVATED_CODE,
+  USER_DEACTIVATED_MESSAGE,
+} from '@/lib/auth-session-end'
 
 export type AcceptTermsActionCode =
   | 'outdated'
@@ -37,6 +45,26 @@ function clearAuthCookies() {
     cookieStore.set(cookie.name, cookie.value, cookie.options)
   }
   cookieStore.delete(TICKET_MODULE_PERMISSIONS_COOKIE)
+}
+
+function serviceUnavailableResult(): AcceptTermsActionResult {
+  return {
+    success: false,
+    code: 'error',
+    message:
+      'Serviço temporariamente indisponível. Tente novamente em instantes.',
+  }
+}
+
+function unauthorizedResult(errorCode?: string): AcceptTermsActionResult {
+  return {
+    success: false,
+    code: 'unauthorized',
+    message:
+      errorCode === USER_DEACTIVATED_CODE
+        ? USER_DEACTIVATED_MESSAGE
+        : 'Sessão expirada. Entre novamente.',
+  }
 }
 
 function persistSessionCookies(
@@ -120,13 +148,13 @@ export async function acceptTermsAction(
     }
   }
 
-  if (!result.session) {
+  if (result.status === 'unavailable') {
+    return serviceUnavailableResult()
+  }
+
+  if (result.status === 'invalid') {
     clearAuthCookies()
-    return {
-      success: false,
-      code: 'unauthorized',
-      message: 'Sessão expirada. Entre novamente.',
-    }
+    return unauthorizedResult(result.errorCode)
   }
 
   let response: Response
@@ -143,25 +171,28 @@ export async function acceptTermsAction(
         content_sha256: input.contentSha256,
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(AUTH_UPSTREAM_TIMEOUT_MS),
     })
   } catch {
     if (result.refreshed) {
       persistSessionCookies(result.session)
     }
-    return {
-      success: false,
-      code: 'error',
-      message: 'Não foi possível registrar o aceite.',
-    }
+    return serviceUnavailableResult()
   }
 
-  if (response.status === 401) {
+  const acceptErrorCode =
+    response.status === 403 ? await readResponseErrorCode(response) : undefined
+
+  if (shouldEndSession(response.status, acceptErrorCode)) {
     clearAuthCookies()
-    return {
-      success: false,
-      code: 'unauthorized',
-      message: 'Sessão expirada. Entre novamente.',
+    return unauthorizedResult(acceptErrorCode)
+  }
+
+  if (isTransientUpstreamStatus(response.status)) {
+    if (result.refreshed) {
+      persistSessionCookies(result.session)
     }
+    return serviceUnavailableResult()
   }
 
   persistSessionCookies(result.session)

@@ -1,6 +1,10 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
 import { api } from '@/lib/api'
+import {
+  getApiOutageSnapshot,
+  resetApiOutageStore,
+} from '@/lib/api-outage-store'
 import { redirectToSignIn } from '@/lib/session-redirect'
 
 jest.mock('@/lib/session-redirect', () => ({ redirectToSignIn: jest.fn() }))
@@ -31,6 +35,22 @@ function respondWith(status: number, data: unknown) {
   }
 }
 
+function respondWithOk(data: unknown = { ok: true }) {
+  api.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+    data,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  })
+}
+
+function failWith(code: string) {
+  api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    throw new AxiosError('failed', code, config)
+  }
+}
+
 const jsonBlob = (body: unknown) =>
   new Blob([JSON.stringify(body)], { type: 'application/json' })
 
@@ -43,8 +63,13 @@ async function settle(promise: Promise<unknown>) {
 }
 
 describe('api: fim de sessão em respostas binárias', () => {
+  beforeEach(() => {
+    resetApiOutageStore()
+  })
+
   afterEach(() => {
     api.defaults.adapter = originalAdapter
+    resetApiOutageStore()
     jest.clearAllMocks()
     window.history.replaceState(null, '', '/')
   })
@@ -80,5 +105,37 @@ describe('api: fim de sessão em respostas binárias', () => {
     await settle(api.get('/dados'))
 
     expect(redirectToSignIn).toHaveBeenCalledWith('user_deactivated')
+  })
+
+  it('503 ativa api-outage-store sem encerrar sessão e 200 subsequente limpa o estado', async () => {
+    respondWith(503, { detail: 'service unavailable' })
+
+    await expect(api.get('/dados')).rejects.toThrow()
+    expect(redirectToSignIn).not.toHaveBeenCalled()
+    expect(getApiOutageSnapshot()).toEqual({
+      isOutageActive: true,
+      isDismissed: false,
+    })
+
+    respondWithOk({ ok: true })
+    await expect(api.get('/dados')).resolves.toMatchObject({ status: 200 })
+    expect(getApiOutageSnapshot()).toEqual({
+      isOutageActive: false,
+      isDismissed: false,
+    })
+  })
+
+  it('erro de rede ativa api-outage-store, mas 500 e ERR_CANCELED não ativam', async () => {
+    respondWith(500, { detail: 'internal error' })
+    await expect(api.get('/dados')).rejects.toThrow()
+    expect(getApiOutageSnapshot().isOutageActive).toBe(false)
+
+    failWith('ERR_CANCELED')
+    await expect(api.get('/dados')).rejects.toThrow()
+    expect(getApiOutageSnapshot().isOutageActive).toBe(false)
+
+    failWith('ERR_NETWORK')
+    await expect(api.get('/dados')).rejects.toThrow()
+    expect(getApiOutageSnapshot().isOutageActive).toBe(true)
   })
 })

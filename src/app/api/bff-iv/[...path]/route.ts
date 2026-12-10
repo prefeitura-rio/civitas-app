@@ -20,6 +20,12 @@ const handler = createProxyHandler({
       VEHICLE_INTELLIGENCE_SCREEN_CODE,
     )
     if (result.access === 'allowed') return null
+    if (result.access === 'unavailable') {
+      return NextResponse.json(
+        { message: 'Service temporarily unavailable' },
+        { status: 503 },
+      )
+    }
     // 401 encerra a sessão (o proxy limpa os cookies); o `code` vira o aviso na tela de login.
     return result.access === 'unauthorized'
       ? NextResponse.json(

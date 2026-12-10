@@ -9,6 +9,7 @@ import { GET } from '@/app/api/bff-iv/[...path]/route'
 import { buildSessionFromTokenResponse, serializeSession } from '@/auth/session'
 
 const UPSTREAM = 'http://iv.internal'
+const originalFetch = global.fetch
 
 function permissions(canView: boolean) {
   return {
@@ -91,6 +92,7 @@ describe('GET /api/bff-iv/[...path]', () => {
   })
 
   afterEach(() => {
+    global.fetch = originalFetch
     jest.restoreAllMocks()
     delete process.env.VEHICLE_INTELLIGENCE_API_URL
   })
@@ -109,11 +111,28 @@ describe('GET /api/bff-iv/[...path]', () => {
     expect(upstreamCalls(mock)).toHaveLength(0)
   })
 
-  it('returns 403 when the permission lookup fails', async () => {
+  it('returns 503 without clearing session when the permission lookup fails with 5xx', async () => {
     const mock = mockFetch({ permissionsStatus: 500 })
     const response = await GET(makeRequest('/api/veiculos/v1/dashboard'))
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(503)
+    expect(sessionWasCleared(response)).toBe(false)
     expect(upstreamCalls(mock)).toHaveLength(0)
+  })
+
+  it('returns 503 without clearing session when the permission lookup fails with a network error', async () => {
+    const upstream = jest.fn(() => json({ ok: true }))
+    global.fetch = jest.fn(async (url: string | URL) => {
+      if (String(url).includes('module-screen-permissions')) {
+        throw new TypeError('fetch failed')
+      }
+      return upstream()
+    }) as unknown as typeof fetch
+
+    const response = await GET(makeRequest('/api/veiculos/v1/dashboard'))
+    expect(response.status).toBe(503)
+    expect(sessionWasCleared(response)).toBe(false)
+    expect(response.headers.get('x-civitas-session-ended')).toBeNull()
+    expect(upstream).not.toHaveBeenCalled()
   })
 
   it('forwards to the service with the session token when allowed', async () => {

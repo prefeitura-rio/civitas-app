@@ -19,6 +19,7 @@ import type { BffSession } from './create-proxy-handler'
 export type ScreenPermissionsResult =
   | { status: 'ok'; permissions: TicketModulePermissionsMeOut }
   | { status: 'unauthorized'; code?: string }
+  | { status: 'forbidden' }
   | { status: 'error' }
 
 // Sem resposta do civitas-api nesse prazo, a consulta falha (e a tela é negada) em vez de prender a página e o BFF.
@@ -64,6 +65,7 @@ async function requestScreenPermissions(
       if ((await readResponseErrorCode(response)) === USER_DEACTIVATED_CODE) {
         return { status: 'unauthorized', code: USER_DEACTIVATED_CODE }
       }
+      return { status: 'forbidden' }
     }
     if (!response.ok) {
       console.error('[screen-permissions] civitas-api responded', {
@@ -82,12 +84,13 @@ async function requestScreenPermissions(
 /**
  * Resultado da checagem de uma tela:
  * - `allowed`: o civitas-api confirmou a permissão;
- * - `forbidden`: sem a permissão, ou a consulta falhou (falha nega);
+ * - `forbidden`: sem a permissão, ou o civitas-api negou explicitamente com 403;
+ * - `unavailable`: falha ao consultar o civitas-api (sem encerrar a sessão nem redirecionar para /forbidden);
  * - `unauthorized`: o civitas-api recusou a sessão (ex.: outro login a substituiu). Como no BFF principal, a sessão
  *   do CIVITAS acabou e o usuário volta ao login.
  */
 export type ScreenAccess =
-  | { access: 'allowed' | 'forbidden' }
+  | { access: 'allowed' | 'forbidden' | 'unavailable' }
   | { access: 'unauthorized'; code?: string }
 
 export async function checkSessionScreenAccess(
@@ -97,6 +100,9 @@ export async function checkSessionScreenAccess(
   const result = await fetchSessionScreenPermissions(session)
   if (result.status === 'unauthorized') {
     return { access: 'unauthorized', code: result.code }
+  }
+  if (result.status === 'error') {
+    return { access: 'unavailable' }
   }
   return {
     access:

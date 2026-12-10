@@ -30,6 +30,10 @@ jest.mock('next/headers', () => ({
 }))
 
 jest.mock('@/auth/session', () => ({
+  AUTH_UPSTREAM_TIMEOUT_MS: 10_000,
+  isTransientUpstreamStatus: jest.fn(
+    (status: number) => status === 429 || status >= 500,
+  ),
   getSessionCookieName: jest.fn(() => 'session'),
   isValidSession: jest.fn(),
   validateAndRefreshSession: jest.fn(),
@@ -661,6 +665,12 @@ describe('acceptTermsAction & requireActiveTerms', () => {
   const { requireActiveTerms } = jest.requireActual(
     '@/app/termo-de-uso/require-pending-terms',
   ) as typeof import('@/app/termo-de-uso/require-pending-terms')
+  const { default: TermsOfUsePage } = jest.requireActual(
+    '@/app/termo-de-uso/page',
+  ) as typeof import('@/app/termo-de-uso/page')
+  const { ServiceUnavailableScreen } = jest.requireActual(
+    '@/components/custom/service-unavailable-screen',
+  ) as typeof import('@/components/custom/service-unavailable-screen')
 
   const originalFetch = global.fetch
 
@@ -675,11 +685,13 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     cookies.mockReturnValue(mockCookieStore)
     isValidSession.mockReturnValue(true)
     validateAndRefreshSession.mockResolvedValue({
+      status: 'ok',
       session: {
         accessToken: 'token-123',
         sessionId: 'sess-456',
         accessTokenExpiresAt: Date.now() + 60_000,
       },
+      shouldClear: false,
       refreshed: false,
     })
   })
@@ -727,6 +739,7 @@ describe('acceptTermsAction & requireActiveTerms', () => {
           term_version_id: 'ver-1',
           content_sha256: 'abc123',
         }),
+        signal: expect.any(AbortSignal),
       }),
     )
     expect(persistTicketModulePermissions).toHaveBeenCalledWith(
@@ -738,11 +751,13 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     jest.clearAllMocks()
     cookies.mockReturnValue(mockCookieStore)
     validateAndRefreshSession.mockResolvedValue({
+      status: 'ok',
       session: {
         accessToken: 'token-123',
         sessionId: 'sess-456',
         accessTokenExpiresAt: Date.now() + 60_000,
       },
+      shouldClear: false,
       refreshed: false,
     })
     global.fetch = jest.fn().mockResolvedValue({
@@ -788,11 +803,13 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     jest.clearAllMocks()
     cookies.mockReturnValue(mockCookieStore)
     validateAndRefreshSession.mockResolvedValue({
+      status: 'ok',
       session: {
         accessToken: 'token-123',
         sessionId: 'sess-456',
         accessTokenExpiresAt: Date.now() + 60_000,
       },
+      shouldClear: false,
       refreshed: false,
     })
     global.fetch = jest.fn().mockResolvedValue({
@@ -822,6 +839,7 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     jest.clearAllMocks()
     cookies.mockReturnValue(mockCookieStore)
     validateAndRefreshSession.mockResolvedValue({
+      status: 'invalid',
       session: null,
       shouldClear: true,
       refreshed: false,
@@ -840,6 +858,135 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     expect(mockCookieStore.delete).toHaveBeenCalledWith(
       TICKET_MODULE_PERMISSIONS_COOKIE,
     )
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      status: 'unavailable',
+      session: null,
+      shouldClear: false,
+      refreshed: false,
+    })
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toEqual({
+      success: false,
+      code: 'error',
+      message:
+        'Serviço temporariamente indisponível. Tente novamente em instantes.',
+    })
+    expect(mockCookieStore.set).not.toHaveBeenCalled()
+    expect(mockCookieStore.delete).not.toHaveBeenCalled()
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      status: 'ok',
+      session: {
+        accessToken: 'token-123',
+        sessionId: 'sess-456',
+        accessTokenExpiresAt: Date.now() + 60_000,
+      },
+      shouldClear: false,
+      refreshed: false,
+    })
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ code: 'user_deactivated' }),
+    } as Response)
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toMatchObject({ success: false, code: 'unauthorized' })
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'session',
+      '',
+      expect.objectContaining({ maxAge: 0 }),
+    )
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'token',
+      '',
+      expect.objectContaining({ maxAge: 0 }),
+    )
+    expect(mockCookieStore.delete).toHaveBeenCalledWith(
+      TICKET_MODULE_PERMISSIONS_COOKIE,
+    )
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      status: 'ok',
+      session: {
+        accessToken: 'token-new',
+        sessionId: 'sess-456',
+        accessTokenExpiresAt: Date.now() + 60_000,
+      },
+      shouldClear: false,
+      refreshed: true,
+    })
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('fetch failed'))
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toEqual({
+      success: false,
+      code: 'error',
+      message:
+        'Serviço temporariamente indisponível. Tente novamente em instantes.',
+    })
+    expect(mockCookieStore.set).toHaveBeenCalledWith(
+      'session',
+      'sealed-token-new',
+      expect.objectContaining({ httpOnly: true }),
+    )
+    expect(mockCookieStore.set).not.toHaveBeenCalledWith(
+      'session',
+      '',
+      expect.anything(),
+    )
+    expect(mockCookieStore.delete).not.toHaveBeenCalled()
+
+    jest.clearAllMocks()
+    cookies.mockReturnValue(mockCookieStore)
+    validateAndRefreshSession.mockResolvedValue({
+      status: 'ok',
+      session: {
+        accessToken: 'token-123',
+        sessionId: 'sess-456',
+        accessTokenExpiresAt: Date.now() + 60_000,
+      },
+      shouldClear: false,
+      refreshed: false,
+    })
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+    } as Response)
+    expect(
+      await realAcceptTermsAction({
+        termVersionId: 'ver-1',
+        contentSha256: 'abc123',
+      }),
+    ).toEqual({
+      success: false,
+      code: 'error',
+      message:
+        'Serviço temporariamente indisponível. Tente novamente em instantes.',
+    })
+    expect(mockCookieStore.set).not.toHaveBeenCalledWith(
+      'session',
+      '',
+      expect.anything(),
+    )
+    expect(mockCookieStore.delete).not.toHaveBeenCalled()
 
     jest.clearAllMocks()
     cookies.mockReturnValue(mockCookieStore)
@@ -873,14 +1020,20 @@ describe('acceptTermsAction & requireActiveTerms', () => {
   it('requireActiveTerms returns terms for both accepted: false and accepted: true, redirects / on 404, and ends the session on 401', async () => {
     const pending = buildTerms({ accepted: false })
     fetchCurrentTerms.mockResolvedValueOnce(pending)
-    await expect(requireActiveTerms()).resolves.toEqual(pending)
+    await expect(requireActiveTerms()).resolves.toEqual({
+      status: 'ok',
+      terms: pending,
+    })
 
     const accepted = buildTerms({
       accepted: true,
       accepted_at: '2026-12-04T17:32:10Z',
     })
     fetchCurrentTerms.mockResolvedValueOnce(accepted)
-    await expect(requireActiveTerms()).resolves.toEqual(accepted)
+    await expect(requireActiveTerms()).resolves.toEqual({
+      status: 'ok',
+      terms: accepted,
+    })
 
     fetchCurrentTerms.mockResolvedValueOnce(null)
     await expect(requireActiveTerms()).rejects.toThrow('NEXT_REDIRECT:/')
@@ -889,5 +1042,17 @@ describe('acceptTermsAction & requireActiveTerms', () => {
     await expect(requireActiveTerms()).rejects.toThrow(
       'NEXT_REDIRECT:/api/auth/session-expired',
     )
+  })
+
+  it('TermsOfUsePage renders ServiceUnavailableScreen when requireActiveTerms returns unavailable', async () => {
+    validateAndRefreshSession.mockResolvedValueOnce({
+      status: 'unavailable',
+      session: null,
+      shouldClear: false,
+      refreshed: false,
+    })
+
+    const element = await TermsOfUsePage()
+    expect(element.type).toBe(ServiceUnavailableScreen)
   })
 })

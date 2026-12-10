@@ -112,6 +112,7 @@ describe('fetchCurrentTerms (SSR)', () => {
           Accept: 'application/json',
         },
         cache: 'no-store',
+        signal: expect.any(AbortSignal),
       },
     )
   })
@@ -132,6 +133,35 @@ describe('fetchCurrentTerms (SSR)', () => {
     await expect(
       fetchCurrentTerms('token-123', 'session-456'),
     ).rejects.toBeInstanceOf(TermsStatusError)
+  })
+
+  it('throws TermsStatusError with parsed error code on 403 user_deactivated', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      status: 403,
+      ok: false,
+      json: jest.fn().mockResolvedValue({ code: 'user_deactivated' }),
+    } as unknown as Response)
+
+    await expect(
+      fetchCurrentTerms('token-123', 'session-456'),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'user_deactivated',
+    })
+  })
+
+  it('throws TermsStatusError(502) when 200 response returns invalid JSON', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: jest.fn().mockRejectedValue(new SyntaxError('Unexpected token')),
+    } as unknown as Response)
+
+    await expect(
+      fetchCurrentTerms('token-123', 'session-456'),
+    ).rejects.toMatchObject({
+      status: 502,
+    })
   })
 
   it('returns full CurrentTerms on 200 with content_markdown, content_sha256 and accepted_at', async () => {

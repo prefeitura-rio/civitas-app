@@ -7,6 +7,11 @@ import {
   getSessionIdFromValidSession,
 } from '@/auth/session'
 import { config as appConfig } from '@/config'
+import {
+  isTransientApiError,
+  reportApiOutage,
+  reportApiRecovered,
+} from '@/lib/api-outage-store'
 import { readErrorCode, shouldEndSession } from '@/lib/auth-session-end'
 import {
   getChamadosImpersonateUserId,
@@ -74,7 +79,12 @@ api.interceptors.request.use(async (requestConfig) => {
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (typeof window !== 'undefined') {
+      reportApiRecovered()
+    }
+    return response
+  },
   async (error) => {
     const status = error?.response?.status
 
@@ -110,6 +120,10 @@ api.interceptors.response.use(
       if (window.location.pathname !== '/forbidden') {
         window.location.href = '/forbidden'
       }
+    }
+
+    if (typeof window !== 'undefined' && isTransientApiError(error)) {
+      reportApiOutage()
     }
 
     return Promise.reject(error)

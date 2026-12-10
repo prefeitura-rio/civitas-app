@@ -1,4 +1,9 @@
 import {
+  isTransientHttpStatus,
+  reportApiOutage,
+  reportApiRecovered,
+} from '@/lib/api-outage-store'
+import {
   readResponseErrorCode,
   SESSION_ENDED_HEADER,
 } from '@/lib/auth-session-end'
@@ -98,6 +103,7 @@ export async function request<T>(
 ): Promise<T> {
   signal?.throwIfAborted()
   const cacheKey = recorteApiPath(path)
+  const isApiCall = !path.startsWith('/data/')
   const cached = responseCache.get(cacheKey)
   if (cached && cached.expires > Date.now()) return cached.data as T
   let pending = pendingResponses.get(cacheKey)
@@ -116,14 +122,37 @@ export async function request<T>(
     }
     entry.promise = (async () => {
       try {
-        const response = await fetch(cacheKey, { signal: controller.signal })
-        if (!response.ok) await rejectResponse(response)
+        let response: Response
+        try {
+          response = await fetch(cacheKey, { signal: controller.signal })
+        } catch (reason) {
+          if (
+            isApiCall &&
+            !controller.signal.aborted &&
+            !(reason instanceof DOMException && reason.name === 'AbortError')
+          ) {
+            reportApiOutage()
+          }
+          throw reason
+        }
+        if (!response.ok) {
+          if (isApiCall && isTransientHttpStatus(response.status)) {
+            reportApiOutage()
+          }
+          await rejectResponse(response)
+        }
+        if (isApiCall) {
+          reportApiRecovered()
+        }
         const text = await response.text()
         const data = JSON.parse(text)
         remember(cacheKey, data, text.length)
         return data
       } catch (reason) {
         if (timedOut) {
+          if (isApiCall) {
+            reportApiOutage()
+          }
           throw new Error(
             'A consulta ultrapassou 2 minutos. Tente novamente ou reduza o recorte.',
             { cause: reason },

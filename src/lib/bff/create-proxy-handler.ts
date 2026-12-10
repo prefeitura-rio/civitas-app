@@ -164,6 +164,13 @@ export function createProxyHandler({
     const sessionValue = request.cookies.get(getSessionCookieName())?.value
     const result = await validateAndRefreshSession(sessionValue, true, true)
 
+    if (result.status === 'unavailable') {
+      return NextResponse.json(
+        { message: 'Service temporarily unavailable' },
+        { status: 503 },
+      )
+    }
+
     if (!result.session) {
       // O `code` (ex.: `user_deactivated` vindo da renovação) vira o aviso na tela de login.
       const response = NextResponse.json(
@@ -241,55 +248,70 @@ export function createProxyHandler({
 
     const upstreamOrigin = new URL(upstreamUrl).origin
     let currentUpstreamUrl = upstreamUrl
-    let upstreamResponse = await fetchUpstream(currentUpstreamUrl)
+    let upstreamResponse: Response
+    let hasNoBody: boolean
+    let responseBody: ArrayBuffer | null
 
-    for (
-      let redirectCount = 0;
-      redirectCount < MAX_UPSTREAM_REDIRECTS &&
-      PRESERVE_METHOD_REDIRECT_STATUSES.has(upstreamResponse.status);
-      redirectCount++
-    ) {
-      const location = upstreamResponse.headers.get('location')
-      if (!location) {
-        break
-      }
-
-      const nextUpstreamUrl = new URL(location, currentUpstreamUrl)
-      // If the redirect is cross-origin (e.g. FastAPI trailing-slash redirect
-      // generates an absolute URL with internal host/scheme that differs from
-      // the upstream base URL), normalize it back to the upstream origin so the BFF
-      // can follow it safely. True cross-app redirects (different path root)
-      // are still caught by the HTML-document guard below.
-      if (nextUpstreamUrl.origin !== upstreamOrigin) {
-        const normalized = new URL(
-          nextUpstreamUrl.pathname + nextUpstreamUrl.search,
-          upstreamOrigin,
-        )
-        console.warn(
-          `[${logLabel}] normalized cross-origin upstream redirect`,
-          {
-            from: currentUpstreamUrl,
-            original: nextUpstreamUrl.toString(),
-            normalized: normalized.toString(),
-          },
-        )
-        currentUpstreamUrl = normalized.toString()
-      } else {
-        currentUpstreamUrl = nextUpstreamUrl.toString()
-      }
-
-      // Ex.: `/openapi.json/` → 307 do FastAPI para `/openapi.json`.
-      if (isBlockedUpstreamPath(new URL(currentUpstreamUrl).pathname)) {
-        return withSessionCookies(notFound(), result.session)
-      }
-
+    try {
       upstreamResponse = await fetchUpstream(currentUpstreamUrl)
-    }
 
-    const hasNoBody =
-      request.method === 'HEAD' ||
-      NO_BODY_RESPONSE_STATUSES.has(upstreamResponse.status)
-    const responseBody = hasNoBody ? null : await upstreamResponse.arrayBuffer()
+      for (
+        let redirectCount = 0;
+        redirectCount < MAX_UPSTREAM_REDIRECTS &&
+        PRESERVE_METHOD_REDIRECT_STATUSES.has(upstreamResponse.status);
+        redirectCount++
+      ) {
+        const location = upstreamResponse.headers.get('location')
+        if (!location) {
+          break
+        }
+
+        const nextUpstreamUrl = new URL(location, currentUpstreamUrl)
+        // If the redirect is cross-origin (e.g. FastAPI trailing-slash redirect
+        // generates an absolute URL with internal host/scheme that differs from
+        // the upstream base URL), normalize it back to the upstream origin so the BFF
+        // can follow it safely. True cross-app redirects (different path root)
+        // are still caught by the HTML-document guard below.
+        if (nextUpstreamUrl.origin !== upstreamOrigin) {
+          const normalized = new URL(
+            nextUpstreamUrl.pathname + nextUpstreamUrl.search,
+            upstreamOrigin,
+          )
+          console.warn(
+            `[${logLabel}] normalized cross-origin upstream redirect`,
+            {
+              from: currentUpstreamUrl,
+              original: nextUpstreamUrl.toString(),
+              normalized: normalized.toString(),
+            },
+          )
+          currentUpstreamUrl = normalized.toString()
+        } else {
+          currentUpstreamUrl = nextUpstreamUrl.toString()
+        }
+
+        // Ex.: `/openapi.json/` → 307 do FastAPI para `/openapi.json`.
+        if (isBlockedUpstreamPath(new URL(currentUpstreamUrl).pathname)) {
+          return withSessionCookies(notFound(), result.session)
+        }
+
+        upstreamResponse = await fetchUpstream(currentUpstreamUrl)
+      }
+
+      hasNoBody =
+        request.method === 'HEAD' ||
+        NO_BODY_RESPONSE_STATUSES.has(upstreamResponse.status)
+      responseBody = hasNoBody ? null : await upstreamResponse.arrayBuffer()
+    } catch (error) {
+      console.error(`[${logLabel}] upstream request failed`, error)
+      const unavailableResponse = NextResponse.json(
+        { message: 'Service temporarily unavailable' },
+        { status: 503 },
+      )
+      return result.refreshed
+        ? withSessionCookies(unavailableResponse, result.session)
+        : unavailableResponse
+    }
 
     const upstreamContentType =
       upstreamResponse.headers.get('content-type')?.toLowerCase() ?? ''
@@ -307,13 +329,16 @@ export function createProxyHandler({
         status: upstreamResponse.status,
         contentType: upstreamContentType,
       })
-      return NextResponse.json(
+      const badGatewayResponse = NextResponse.json(
         {
           message: 'Bad gateway: upstream returned HTML instead of API data',
           upstream: currentUpstreamUrl,
         },
         { status: 502 },
       )
+      return result.refreshed
+        ? withSessionCookies(badGatewayResponse, result.session)
+        : badGatewayResponse
     }
 
     const response = new NextResponse(responseBody, {
