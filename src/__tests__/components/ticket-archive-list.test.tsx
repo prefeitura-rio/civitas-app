@@ -12,9 +12,12 @@ import {
   type TicketArchiveListItem,
 } from '@/http/tickets/get-ticket-archive'
 
-jest.mock('next/link', () => ({ children, ...props }: any) => (
-  <a {...props}>{children}</a>
-))
+const linkMockCalls: Array<{ href: string; prefetch?: boolean }> = []
+
+jest.mock('next/link', () => ({ children, prefetch, ...props }: any) => {
+  linkMockCalls.push({ href: props.href, prefetch })
+  return <a {...props}>{children}</a>
+})
 
 jest.mock('sonner', () => ({
   toast: { message: jest.fn(), success: jest.fn(), error: jest.fn() },
@@ -36,6 +39,7 @@ jest.mock(
       priority: [],
       team: [],
       services: [],
+      has_press_alias: false,
     }),
     TicketArchiveFiltersModal: () => null,
   }),
@@ -47,6 +51,8 @@ jest.mock('@/http/tickets/get-ticket-archive', () => ({
 
 const mockedGetTicketArchive = getTicketArchive as jest.Mock
 const mockedToastMessage = toast.message as jest.Mock
+const originalCreateObjectURL = URL.createObjectURL
+const originalRevokeObjectURL = URL.revokeObjectURL
 
 function renderList() {
   const queryClient = new QueryClient({
@@ -63,6 +69,7 @@ function renderList() {
 describe('TicketArchiveList', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    linkMockCalls.length = 0
     window.sessionStorage.clear()
     mockedGetTicketArchive.mockResolvedValue({
       total: 1,
@@ -88,6 +95,12 @@ describe('TicketArchiveList', () => {
         },
       ],
     })
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+    URL.createObjectURL = originalCreateObjectURL
+    URL.revokeObjectURL = originalRevokeObjectURL
   })
 
   it('shows two historical teams and summarizes the remaining ones', async () => {
@@ -204,9 +217,15 @@ describe('TicketArchiveList', () => {
       completed_at: '19/08/2026',
       requester_operation: 'Canário Interno',
       team: 'Monitoramento',
+      teams: [
+        { name: 'Equipe Canário 1', people: ['Analista 1'] },
+        { name: 'Equipe Canário 2', people: ['Analista 2'] },
+        { name: 'Equipe Canário 3', people: ['Analista 3'] },
+      ],
       assignee: 'Sistema',
       services: ['Auditoria'],
       status: 'FINALIZADO',
+      sei_filled: true,
       is_canary: true,
     }
 
@@ -243,6 +262,20 @@ describe('TicketArchiveList', () => {
     expect(canaryRow).not.toBeVisible()
     expect(canaryLink).toHaveAttribute('tabindex', '-1')
     expect(canaryLink.tabIndex).toBe(-1)
+    expect(linkMockCalls).toContainEqual({
+      href: '/demandas/canary-archive-001',
+      prefetch: false,
+    })
+    expect(linkMockCalls).toContainEqual({
+      href: '/demandas/ticket-5553',
+      prefetch: undefined,
+    })
+
+    fireEvent.click(canaryLink)
+    expect(
+      window.sessionStorage.getItem('ticket-archive-list-state'),
+    ).toBeNull()
+    expect(window.sessionStorage.getItem('ticket-archive-return')).toBeNull()
   })
 
   it('shows empty state when only a canary item is returned while preserving hidden DOM row', async () => {
@@ -309,7 +342,7 @@ describe('TicketArchiveList', () => {
         size: 100,
         pages: 2,
         items: [
-          ...Array.from({ length: 100 }, (_, i) => realItem(`t${i}`)),
+          ...Array.from({ length: 99 }, (_, i) => realItem(`t${i}`)),
           canaryItem,
         ],
       })
@@ -318,13 +351,35 @@ describe('TicketArchiveList', () => {
         page: 2,
         size: 100,
         pages: 2,
-        items: [realItem('t100')],
+        items: [realItem('t99'), realItem('t100')],
       })
 
     const fetched = await fetchAllTicketArchiveItems({})
     expect(fetched).toHaveLength(101)
     expect(fetched.some((entry) => entry.is_canary)).toBe(false)
     expect(fetched.some((entry) => entry.id === 'canary-export-1')).toBe(false)
+    expect(mockedGetTicketArchive).toHaveBeenCalledTimes(2)
+
+    mockedGetTicketArchive.mockReset()
+    mockedGetTicketArchive
+      .mockResolvedValueOnce({
+        total: 5,
+        page: 1,
+        size: 100,
+        pages: 2,
+        items: [realItem('t0'), realItem('t1')],
+      })
+      .mockResolvedValueOnce({
+        total: 5,
+        page: 2,
+        size: 100,
+        pages: 2,
+        items: [canaryItem],
+      })
+
+    const partialFetched = await fetchAllTicketArchiveItems({})
+    expect(partialFetched.map((entry) => entry.id)).toEqual(['t0', 't1'])
+    expect(mockedGetTicketArchive).toHaveBeenCalledTimes(2)
 
     const csv = buildArchiveCsv([realItem('t0'), canaryItem])
     expect(csv).toContain('t0')
@@ -367,5 +422,40 @@ describe('TicketArchiveList', () => {
     })
     expect(exportedCsv).toContain('real-csv-1')
     expect(exportedCsv).not.toContain('CANARY-9999')
+  })
+
+  it('does not download CSV when archive only contains canary items', async () => {
+    mockedGetTicketArchive.mockResolvedValue({
+      total: 0,
+      page: 1,
+      size: 20,
+      pages: 1,
+      items: [
+        {
+          id: 'canary-only-export',
+          ticket: '0009997',
+          requester_operation: 'Canário',
+          team: 'Monitoramento',
+          assignee: 'Sistema',
+          services: [],
+          status: 'FINALIZADO',
+          is_canary: true,
+        },
+      ],
+    })
+
+    URL.createObjectURL = jest.fn(() => 'blob:csv')
+
+    renderList()
+    await screen.findByText('Nenhum chamado encontrado.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+
+    await waitFor(() =>
+      expect(toast.message).toHaveBeenCalledWith(
+        'Nenhum chamado para exportar com os filtros atuais.',
+      ),
+    )
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 })

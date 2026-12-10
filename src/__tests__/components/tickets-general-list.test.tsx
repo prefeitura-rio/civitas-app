@@ -19,9 +19,12 @@ import {
   type TicketDashboardResponse,
 } from '@/http/tickets/get-tickets-dashboard'
 
-jest.mock('next/link', () => ({ children, ...props }: any) => (
-  <a {...props}>{children}</a>
-))
+const linkMockCalls: Array<{ href: string; prefetch?: boolean }> = []
+
+jest.mock('next/link', () => ({ children, prefetch, ...props }: any) => {
+  linkMockCalls.push({ href: props.href, prefetch })
+  return <a {...props}>{children}</a>
+})
 
 jest.mock('sonner', () => ({
   toast: { message: jest.fn(), success: jest.fn(), error: jest.fn() },
@@ -36,6 +39,8 @@ jest.mock('@/http/tickets/get-tickets-dashboard', () => ({
 }))
 
 const mockedGetTicketsDashboard = getTicketsDashboard as jest.Mock
+const originalCreateObjectURL = URL.createObjectURL
+const originalRevokeObjectURL = URL.revokeObjectURL
 
 function renderGeneralList() {
   const queryClient = new QueryClient({
@@ -69,6 +74,13 @@ function makeDashboardItem(
 describe('TicketsGeneralList canary handling', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    linkMockCalls.length = 0
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+    URL.createObjectURL = originalCreateObjectURL
+    URL.revokeObjectURL = originalRevokeObjectURL
   })
 
   it('renders canary row hidden via CSS and a11y in tbody while preserving real counts', async () => {
@@ -83,6 +95,7 @@ describe('TicketsGeneralList canary handling', () => {
       ticket: '0009991',
       requester_operation: 'Canário Demandante',
       assignee: 'Canário Responsável',
+      ticket_type_name: 'Levantamento Prévio',
       is_canary: true,
     })
     const realBlocked = makeDashboardItem({
@@ -106,8 +119,8 @@ describe('TicketsGeneralList canary handling', () => {
       awaiting_administrative_review: null,
       blocked: { total: 1, items: [realBlocked] },
       open: 2,
-      urgent: { total: 1, items: [realPending] },
-      overdue: { total: 0, items: [] },
+      urgent: { total: 3, items: [realPending] },
+      overdue: { total: 4, items: [] },
       total: 2,
       period_days: 30,
       overdue_after_days: 7,
@@ -130,6 +143,15 @@ describe('TicketsGeneralList canary handling', () => {
 
     const openCard = screen.getByText('Em aberto').closest('div')!
     expect(within(openCard).getByText('2')).toBeInTheDocument()
+
+    const urgentCard = screen.getByText('Urgentes').closest('div')!
+    expect(within(urgentCard).getByText('3')).toBeInTheDocument()
+
+    const overdueCard = screen.getByText('Em atraso').closest('div')!
+    expect(within(overdueCard).getByText('4')).toBeInTheDocument()
+
+    const blockedCard = screen.getByText('Bloqueados').closest('div')!
+    expect(within(blockedCard).getByText('1')).toBeInTheDocument()
 
     const collectedLinks = Array.from(
       container.querySelectorAll('tbody tr a[href]'),
@@ -156,7 +178,16 @@ describe('TicketsGeneralList canary handling', () => {
       expect(canaryRow).not.toBeVisible()
       expect(canaryLink).toHaveAttribute('tabindex', '-1')
       expect(canaryLink.tabIndex).toBe(-1)
+      expect(linkMockCalls).toContainEqual({
+        href: canaryHref,
+        prefetch: false,
+      })
     }
+
+    expect(linkMockCalls).toContainEqual({
+      href: '/demandas/ticket-real-1',
+      prefetch: undefined,
+    })
   })
 
   it('excludes canary items from dashboard CSV collection and export', async () => {

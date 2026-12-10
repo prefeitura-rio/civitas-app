@@ -238,8 +238,13 @@ function DashboardSectionTable({
                   >
                     <td>
                       <Link
-                        href={`/demandas/${encodeURIComponent(item.id)}`}
+                        href={
+                          item.id
+                            ? `/demandas/${encodeURIComponent(item.id)}`
+                            : '#'
+                        }
                         className={styles.chamadoLink}
+                        prefetch={isCanary ? false : undefined}
                         tabIndex={isCanary ? -1 : undefined}
                       >
                         {item.ticket}

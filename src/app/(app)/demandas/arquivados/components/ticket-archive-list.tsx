@@ -503,6 +503,7 @@ export function TicketArchiveList() {
                                   : '#'
                               }
                               className={styles.chamadoLink}
+                              prefetch={isCanary ? false : undefined}
                               tabIndex={isCanary ? -1 : undefined}
                               onClick={() => {
                                 if (!item.id || isCanary) return
