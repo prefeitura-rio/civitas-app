@@ -121,6 +121,7 @@ function normalizeArchiveItem(item: unknown): TicketArchiveListItem {
     services: parseServices(row.services ?? row.services),
     status: String(row.status ?? row.situacao ?? '-'),
     sei_filled: parseSeiPreenchido(row.sei_filled),
+    shadow: row.shadow === true,
   }
 }
 
@@ -189,7 +190,7 @@ function saveArchiveReturn(ticketId: string, state: ArchiveListState) {
 
 type TicketArchiveQueryFilters = Omit<TicketArchiveFilters, 'page' | 'size'>
 
-async function fetchAllTicketArchiveItems(
+export async function fetchAllTicketArchiveItems(
   filters: TicketArchiveQueryFilters,
 ): Promise<TicketArchiveListItem[]> {
   const all: TicketArchiveListItem[] = []
@@ -203,9 +204,14 @@ async function fetchAllTicketArchiveItems(
       size: ARCHIVE_EXPORT_PAGE_SIZE,
     })
     total = res.total
-    const batch = (res.items ?? []).map((item) => normalizeArchiveItem(item))
+    const rawItems = res.items ?? []
+    const batch = rawItems
+      .map((item) => normalizeArchiveItem(item))
+      .filter((item) => !item.shadow)
     all.push(...batch)
-    if (batch.length === 0 || all.length >= total) break
+    if (rawItems.length === 0 || batch.length === 0 || all.length >= total) {
+      break
+    }
     page += 1
     if (page > 10_000) break
   }
@@ -219,7 +225,8 @@ function escapeCsvCell(value: string): string {
   return needsQuotes ? `"${escaped}"` : escaped
 }
 
-function buildArchiveCsv(rows: TicketArchiveListItem[]): string {
+export function buildArchiveCsv(rows: TicketArchiveListItem[]): string {
+  const exportRows = rows.filter((item) => !item.shadow)
   const header = [
     'CHAMADO',
     'DATA CONCLUSÃO',
@@ -232,7 +239,7 @@ function buildArchiveCsv(rows: TicketArchiveListItem[]): string {
     .map(escapeCsvCell)
     .join(',')
 
-  const body = rows
+  const body = exportRows
     .map((item) =>
       [
         item.ticket,
@@ -337,6 +344,11 @@ export function TicketArchiveList() {
   const items = useMemo(
     () => (data?.items ?? []).map((item) => normalizeArchiveItem(item)),
     [data?.items],
+  )
+
+  const visibleItems = useMemo(
+    () => items.filter((item) => !item.shadow),
+    [items],
   )
 
   const activeFiltersCount = useMemo(
@@ -454,182 +466,194 @@ export function TicketArchiveList() {
                     Carregando arquivo...
                   </td>
                 </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className={styles.emptyRow}>
-                    Nenhum chamado encontrado.
-                  </td>
-                </tr>
               ) : (
-                items.map((item) => {
-                  const previewServices = item.services.slice(0, 2)
-                  const extraCount = Math.max(
-                    item.services.length - previewServices.length,
-                    0,
-                  )
-                  const archiveTeams = item.teams ?? [
-                    { name: item.team, people: [] },
-                  ]
-                  const previewTeams = archiveTeams.slice(0, 2)
-                  const extraTeams = archiveTeams.slice(2)
-
-                  return (
-                    <tr key={`${item.id}-${item.ticket}`}>
-                      <td>
-                        <div className={styles.chamadoCell}>
-                          <Link
-                            href={
-                              item.id
-                                ? `/demandas/${encodeURIComponent(item.id)}`
-                                : '#'
-                            }
-                            className={styles.chamadoLink}
-                            onClick={() => {
-                              if (!item.id) return
-                              saveArchiveReturn(item.id, {
-                                filters: appliedFilters,
-                                search,
-                                page,
-                              })
-                            }}
-                          >
-                            {item.ticket}
-                          </Link>
-                          {item.sei_filled ? (
-                            <Tooltip asChild text={SEI_PREENCHIDO_TOOLTIP}>
-                              <span
-                                className={styles.seiTooltipTrigger}
-                                aria-label={SEI_PREENCHIDO_TOOLTIP}
-                              >
-                                <FileText
-                                  className={styles.seiIcon}
-                                  size={14}
-                                  aria-hidden
-                                />
-                              </span>
-                            </Tooltip>
-                          ) : null}
-                        </div>
+                <>
+                  {visibleItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className={styles.emptyRow}>
+                        Nenhum chamado encontrado.
                       </td>
-                      <td>{formatArchiveDate(item.completed_at)}</td>
-                      <td>{item.requester_operation}</td>
-                      <td>
-                        {archiveTeams.length > 0 ? (
-                          <div className={styles.teamsCell}>
-                            {previewTeams.map((team, index) => (
-                              <Tooltip
-                                key={`${item.id}-team-${team.name}-${index}`}
-                                asChild
-                                side="bottom"
-                                className={styles.teamTooltipSurface}
-                                render={
-                                  <div className={styles.teamTooltipDetails}>
-                                    {team.people.map((person) => (
-                                      <span
-                                        key={`${item.id}-${team.name}-${person}`}
-                                        className={styles.participantName}
-                                      >
-                                        {person}
-                                      </span>
-                                    ))}
-                                  </div>
-                                }
-                              >
-                                <span className={styles.teamTag}>
-                                  {team.name}
-                                </span>
-                              </Tooltip>
-                            ))}
-                            {extraTeams.length > 0 ? (
-                              <Tooltip
-                                asChild
-                                side="bottom"
-                                className={styles.teamTooltipSurface}
-                                render={
-                                  <div className={styles.teamTooltipDetails}>
-                                    {extraTeams.map((team, index) => (
-                                      <div
-                                        key={`${item.id}-extra-team-${team.name}-${index}`}
-                                        className={styles.extraTeamDetails}
-                                      >
-                                        <span className={styles.extraTeamName}>
-                                          {team.name}
-                                        </span>
-                                        {team.people.map((person) => (
-                                          <span
-                                            key={`${item.id}-${team.name}-${person}`}
-                                            className={styles.participantName}
-                                          >
-                                            {person}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    ))}
-                                  </div>
-                                }
-                              >
-                                <span className={styles.extraTag}>
-                                  +{extraTeams.length}
+                    </tr>
+                  ) : null}
+                  {items.map((item) => {
+                    const isShadow = Boolean(item.shadow)
+                    const previewServices = item.services.slice(0, 2)
+                    const extraCount = Math.max(
+                      item.services.length - previewServices.length,
+                      0,
+                    )
+                    const archiveTeams = item.teams ?? [
+                      { name: item.team, people: [] },
+                    ]
+                    const previewTeams = archiveTeams.slice(0, 2)
+                    const extraTeams = archiveTeams.slice(2)
+
+                    return (
+                      <tr
+                        key={`${item.id}-${item.ticket}`}
+                        style={isShadow ? { display: 'none' } : undefined}
+                        aria-hidden={isShadow ? true : undefined}
+                      >
+                        <td>
+                          <div className={styles.chamadoCell}>
+                            <Link
+                              href={
+                                item.id
+                                  ? `/demandas/${encodeURIComponent(item.id)}`
+                                  : '#'
+                              }
+                              className={styles.chamadoLink}
+                              prefetch={isShadow ? false : undefined}
+                              tabIndex={isShadow ? -1 : undefined}
+                              onClick={() => {
+                                if (!item.id || isShadow) return
+                                saveArchiveReturn(item.id, {
+                                  filters: appliedFilters,
+                                  search,
+                                  page,
+                                })
+                              }}
+                            >
+                              {item.ticket}
+                            </Link>
+                            {item.sei_filled ? (
+                              <Tooltip asChild text={SEI_PREENCHIDO_TOOLTIP}>
+                                <span
+                                  className={styles.seiTooltipTrigger}
+                                  aria-label={SEI_PREENCHIDO_TOOLTIP}
+                                >
+                                  <FileText
+                                    className={styles.seiIcon}
+                                    size={14}
+                                    aria-hidden
+                                  />
                                 </span>
                               </Tooltip>
                             ) : null}
                           </div>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>{item.assignee}</td>
-                      <td>
-                        <div className={styles.servicesCell}>
-                          {previewServices.map((service, index) => (
-                            <span
-                              key={`${item.id}-${service}-${index}`}
-                              className={`${styles.serviceTag} ${getServiceTagClass(service)}`}
-                            >
-                              <Tag
-                                className={styles.serviceTagIcon}
-                                strokeWidth={2}
-                              />
-                              <span>{service}</span>
-                            </span>
-                          ))}
-
-                          {extraCount > 0 ? (
-                            <div className={styles.extraTagWrapper}>
-                              <span className={styles.extraTag}>
-                                +{extraCount}
+                        </td>
+                        <td>{formatArchiveDate(item.completed_at)}</td>
+                        <td>{item.requester_operation}</td>
+                        <td>
+                          {archiveTeams.length > 0 ? (
+                            <div className={styles.teamsCell}>
+                              {previewTeams.map((team, index) => (
+                                <Tooltip
+                                  key={`${item.id}-team-${team.name}-${index}`}
+                                  asChild
+                                  side="bottom"
+                                  className={styles.teamTooltipSurface}
+                                  render={
+                                    <div className={styles.teamTooltipDetails}>
+                                      {team.people.map((person) => (
+                                        <span
+                                          key={`${item.id}-${team.name}-${person}`}
+                                          className={styles.participantName}
+                                        >
+                                          {person}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  }
+                                >
+                                  <span className={styles.teamTag}>
+                                    {team.name}
+                                  </span>
+                                </Tooltip>
+                              ))}
+                              {extraTeams.length > 0 ? (
+                                <Tooltip
+                                  asChild
+                                  side="bottom"
+                                  className={styles.teamTooltipSurface}
+                                  render={
+                                    <div className={styles.teamTooltipDetails}>
+                                      {extraTeams.map((team, index) => (
+                                        <div
+                                          key={`${item.id}-extra-team-${team.name}-${index}`}
+                                          className={styles.extraTeamDetails}
+                                        >
+                                          <span
+                                            className={styles.extraTeamName}
+                                          >
+                                            {team.name}
+                                          </span>
+                                          {team.people.map((person) => (
+                                            <span
+                                              key={`${item.id}-${team.name}-${person}`}
+                                              className={styles.participantName}
+                                            >
+                                              {person}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  }
+                                >
+                                  <span className={styles.extraTag}>
+                                    +{extraTeams.length}
+                                  </span>
+                                </Tooltip>
+                              ) : null}
+                            </div>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td>{item.assignee}</td>
+                        <td>
+                          <div className={styles.servicesCell}>
+                            {previewServices.map((service, index) => (
+                              <span
+                                key={`${item.id}-${service}-${index}`}
+                                className={`${styles.serviceTag} ${getServiceTagClass(service)}`}
+                              >
+                                <Tag
+                                  className={styles.serviceTagIcon}
+                                  strokeWidth={2}
+                                />
+                                <span>{service}</span>
                               </span>
+                            ))}
 
-                              <div className={styles.extraTooltip}>
-                                <div className={styles.extraTooltipContent}>
-                                  {item.services
-                                    .slice(2)
-                                    .map((service, index) => (
-                                      <span
-                                        key={`${item.id}-extra-${service}-${index}`}
-                                        className={`${styles.serviceTag} ${getServiceTagClass(service)}`}
-                                      >
-                                        <Tag
-                                          className={styles.serviceTagIcon}
-                                          strokeWidth={2}
-                                        />
-                                        {service}
-                                      </span>
-                                    ))}
+                            {extraCount > 0 ? (
+                              <div className={styles.extraTagWrapper}>
+                                <span className={styles.extraTag}>
+                                  +{extraCount}
+                                </span>
+
+                                <div className={styles.extraTooltip}>
+                                  <div className={styles.extraTooltipContent}>
+                                    {item.services
+                                      .slice(2)
+                                      .map((service, index) => (
+                                        <span
+                                          key={`${item.id}-extra-${service}-${index}`}
+                                          className={`${styles.serviceTag} ${getServiceTagClass(service)}`}
+                                        >
+                                          <Tag
+                                            className={styles.serviceTagIcon}
+                                            strokeWidth={2}
+                                          />
+                                          {service}
+                                        </span>
+                                      ))}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={styles.statusBadge}>
-                          {item.status}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })
+                            ) : null}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={styles.statusBadge}>
+                            {item.status}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </>
               )}
             </tbody>
           </table>
