@@ -36,7 +36,8 @@ export type TicketArchiveListItem = {
   services: string[]
   status: string
   sei_filled?: boolean
-  is_canary?: boolean
+  /** Present only on decoy listing rows. */
+  shadow?: boolean
 }
 
 export type TicketArchivePageOut = {

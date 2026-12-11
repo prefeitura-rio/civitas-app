@@ -96,7 +96,7 @@ describe('TicketsGeneralList canary handling', () => {
       requester_operation: 'Canário Demandante',
       assignee: 'Canário Responsável',
       ticket_type_name: 'Levantamento Prévio',
-      is_canary: true,
+      shadow: true,
     })
     const realBlocked = makeDashboardItem({
       id: 'ticket-real-2',
@@ -109,7 +109,7 @@ describe('TicketsGeneralList canary handling', () => {
       internal_number: 9992,
       ticket: '0009992',
       status: 'RESTRITO',
-      is_canary: true,
+      shadow: true,
     })
 
     const dashboardPayload: TicketDashboardResponse = {
@@ -201,7 +201,7 @@ describe('TicketsGeneralList canary handling', () => {
       internal_number: 9991,
       ticket: '0009991',
       requester_operation: 'Canário Demandante',
-      is_canary: true,
+      shadow: true,
     })
     const realBlocked = makeDashboardItem({
       id: 'ticket-real-2',
@@ -273,7 +273,7 @@ describe('TicketsGeneralList canary handling', () => {
       id: 'canary-only-1',
       internal_number: 9993,
       ticket: '0009993',
-      is_canary: true,
+      shadow: true,
     })
 
     mockedGetTicketsDashboard.mockResolvedValue({

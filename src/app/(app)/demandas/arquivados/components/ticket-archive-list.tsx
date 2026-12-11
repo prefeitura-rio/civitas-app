@@ -121,7 +121,7 @@ function normalizeArchiveItem(item: unknown): TicketArchiveListItem {
     services: parseServices(row.services ?? row.services),
     status: String(row.status ?? row.situacao ?? '-'),
     sei_filled: parseSeiPreenchido(row.sei_filled),
-    is_canary: row.is_canary === true,
+    shadow: row.shadow === true,
   }
 }
 
@@ -207,7 +207,7 @@ export async function fetchAllTicketArchiveItems(
     const rawItems = res.items ?? []
     const batch = rawItems
       .map((item) => normalizeArchiveItem(item))
-      .filter((item) => !item.is_canary)
+      .filter((item) => !item.shadow)
     all.push(...batch)
     if (rawItems.length === 0 || batch.length === 0 || all.length >= total) {
       break
@@ -226,7 +226,7 @@ function escapeCsvCell(value: string): string {
 }
 
 export function buildArchiveCsv(rows: TicketArchiveListItem[]): string {
-  const exportRows = rows.filter((item) => !item.is_canary)
+  const exportRows = rows.filter((item) => !item.shadow)
   const header = [
     'CHAMADO',
     'DATA CONCLUSÃO',
@@ -347,7 +347,7 @@ export function TicketArchiveList() {
   )
 
   const visibleItems = useMemo(
-    () => items.filter((item) => !item.is_canary),
+    () => items.filter((item) => !item.shadow),
     [items],
   )
 
@@ -476,7 +476,7 @@ export function TicketArchiveList() {
                     </tr>
                   ) : null}
                   {items.map((item) => {
-                    const isCanary = Boolean(item.is_canary)
+                    const isShadow = Boolean(item.shadow)
                     const previewServices = item.services.slice(0, 2)
                     const extraCount = Math.max(
                       item.services.length - previewServices.length,
@@ -491,8 +491,8 @@ export function TicketArchiveList() {
                     return (
                       <tr
                         key={`${item.id}-${item.ticket}`}
-                        style={isCanary ? { display: 'none' } : undefined}
-                        aria-hidden={isCanary ? true : undefined}
+                        style={isShadow ? { display: 'none' } : undefined}
+                        aria-hidden={isShadow ? true : undefined}
                       >
                         <td>
                           <div className={styles.chamadoCell}>
@@ -503,10 +503,10 @@ export function TicketArchiveList() {
                                   : '#'
                               }
                               className={styles.chamadoLink}
-                              prefetch={isCanary ? false : undefined}
-                              tabIndex={isCanary ? -1 : undefined}
+                              prefetch={isShadow ? false : undefined}
+                              tabIndex={isShadow ? -1 : undefined}
                               onClick={() => {
-                                if (!item.id || isCanary) return
+                                if (!item.id || isShadow) return
                                 saveArchiveReturn(item.id, {
                                   filters: appliedFilters,
                                   search,

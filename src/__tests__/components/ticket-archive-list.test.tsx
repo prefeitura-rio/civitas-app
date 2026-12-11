@@ -209,7 +209,7 @@ describe('TicketArchiveList', () => {
       assignee: '[QA] Administrativo',
       services: ['Busca por placa'],
       status: 'FINALIZADO',
-      is_canary: false,
+      shadow: false,
     }
     const canaryItem: TicketArchiveListItem = {
       id: 'canary-archive-001',
@@ -226,7 +226,7 @@ describe('TicketArchiveList', () => {
       services: ['Auditoria'],
       status: 'FINALIZADO',
       sei_filled: true,
-      is_canary: true,
+      shadow: true,
     }
 
     mockedGetTicketArchive.mockResolvedValueOnce({
@@ -293,7 +293,7 @@ describe('TicketArchiveList', () => {
           assignee: 'Sistema',
           services: [],
           status: 'FINALIZADO',
-          is_canary: true,
+          shadow: true,
         },
       ],
     })
@@ -332,7 +332,7 @@ describe('TicketArchiveList', () => {
       assignee: 'Canário Responsável',
       services: ['Canário Serviço'],
       status: 'FINALIZADO',
-      is_canary: true,
+      shadow: true,
     }
 
     mockedGetTicketArchive
@@ -356,7 +356,7 @@ describe('TicketArchiveList', () => {
 
     const fetched = await fetchAllTicketArchiveItems({})
     expect(fetched).toHaveLength(101)
-    expect(fetched.some((entry) => entry.is_canary)).toBe(false)
+    expect(fetched.some((entry) => entry.shadow)).toBe(false)
     expect(fetched.some((entry) => entry.id === 'canary-export-1')).toBe(false)
     expect(mockedGetTicketArchive).toHaveBeenCalledTimes(2)
 
@@ -439,7 +439,7 @@ describe('TicketArchiveList', () => {
           assignee: 'Sistema',
           services: [],
           status: 'FINALIZADO',
-          is_canary: true,
+          shadow: true,
         },
       ],
     })

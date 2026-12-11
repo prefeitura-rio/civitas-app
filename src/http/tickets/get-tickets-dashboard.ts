@@ -46,7 +46,8 @@ export type TicketDashboardItem = {
   overdue_days: number
   services: TicketDashboardServiceTag[]
   ticket_type_name?: string | null
-  is_canary?: boolean
+  /** Present only on decoy listing rows. */
+  shadow?: boolean
 }
 
 export type TicketDashboardSection = {

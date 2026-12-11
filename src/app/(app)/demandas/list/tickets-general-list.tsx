@@ -113,14 +113,14 @@ export function collectDashboardExportRows(
   for (const section of sections) {
     const block = payload[section.key]
     if (block?.items?.length) {
-      rows.push(...block.items.filter((item) => !item.is_canary))
+      rows.push(...block.items.filter((item) => !item.shadow))
     }
   }
   return rows
 }
 
 export function buildDashboardCsv(rows: TicketDashboardItem[]): string {
-  const exportRows = rows.filter((item) => !item.is_canary)
+  const exportRows = rows.filter((item) => !item.shadow)
   const header = [
     'CHAMADO',
     'DATA CRIAÇÃO',
@@ -221,7 +221,7 @@ function DashboardSectionTable({
 
             <tbody>
               {items.map((item) => {
-                const isCanary = Boolean(item.is_canary)
+                const isShadow = Boolean(item.shadow)
                 const services = item.services ?? []
                 const previewLabels = services.slice(0, 2)
                 const extraCount = Math.max(
@@ -233,8 +233,8 @@ function DashboardSectionTable({
                 return (
                   <tr
                     key={item.id}
-                    style={isCanary ? { display: 'none' } : undefined}
-                    aria-hidden={isCanary ? true : undefined}
+                    style={isShadow ? { display: 'none' } : undefined}
+                    aria-hidden={isShadow ? true : undefined}
                   >
                     <td>
                       <Link
@@ -244,8 +244,8 @@ function DashboardSectionTable({
                             : '#'
                         }
                         className={styles.chamadoLink}
-                        prefetch={isCanary ? false : undefined}
-                        tabIndex={isCanary ? -1 : undefined}
+                        prefetch={isShadow ? false : undefined}
+                        tabIndex={isShadow ? -1 : undefined}
                       >
                         {item.ticket}
                       </Link>
