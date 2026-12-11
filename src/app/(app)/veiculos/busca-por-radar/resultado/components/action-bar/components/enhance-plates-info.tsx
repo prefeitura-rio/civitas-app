@@ -24,6 +24,7 @@ import { useVehiclesCreditsRequired } from '@/hooks/useQueries/useVehiclesCredit
 import type { UseSearchByRadarResultDynamicFilter } from '@/hooks/useSearchByRadarResultDynamicFilter'
 import { queryClient } from '@/lib/react-query'
 import { cortexRequestLimit } from '@/utils/cortex-limit'
+import { enhancedRadarReportEnabled } from '@/utils/enriched-radar-report-enabled'
 import { toQueryParams } from '@/utils/to-query-params'
 
 interface EnhancePlatesInfoProps {
@@ -131,13 +132,29 @@ export function EnhancePlatesInfo({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleDialogOpen}>
-      <Tooltip asChild text="Enriquecer resultado">
-        <span tabIndex={0}>
+      <Tooltip
+        asChild
+        text={
+          enhancedRadarReportEnabled
+            ? 'Enriquecer resultado'
+            : 'Relatório enriquecido indisponível'
+        }
+      >
+        <span
+          tabIndex={0}
+          className={
+            !enhancedRadarReportEnabled
+              ? 'cursor-not-allowed opacity-30 grayscale'
+              : undefined
+          }
+        >
           <DialogTrigger asChild>
             <Button
               variant="secondary"
               size="icon"
-              disabled={isLoading || plates.length === 0}
+              disabled={
+                isLoading || plates.length === 0 || !enhancedRadarReportEnabled
+              }
             >
               <WandSparkles className="size-4 shrink-0" />
             </Button>
