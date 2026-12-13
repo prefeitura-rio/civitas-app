@@ -69,7 +69,7 @@ const TRENDS_SCOPE_OPTIONS: readonly TrendsScopeOption[] = [
       ],
       [
         'Distribuição histórica',
-        'acompanha como as passagens se distribuem ao longo do período, diferenciando presença recorrente de aparições pontuais.',
+        'mostra o volume diário e as vias mais recorrentes. Quando há dados suficientes, destaca dias atípicos, mudanças de eixo e visitas isoladas a bairros afastados.',
       ],
       [
         'Hiatos de atividade (≥ 8h)',
@@ -102,7 +102,7 @@ const TRENDS_SCOPE_OPTIONS: readonly TrendsScopeOption[] = [
       ],
       [
         'Distribuição histórica',
-        'acompanha como as passagens se distribuem ao longo do período, diferenciando presença recorrente de aparições pontuais.',
+        'mostra o volume diário e as vias mais recorrentes. Quando há dados suficientes, destaca dias atípicos, mudanças de eixo e visitas isoladas a bairros afastados.',
       ],
     ],
     tooltipNote:
