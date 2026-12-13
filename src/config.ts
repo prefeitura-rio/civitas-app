@@ -39,6 +39,8 @@ const getConfig = () => {
     mapboxAccessToken: mapboxAccessToken ?? '',
     enableChamados: isTruthy(getPublicEnv('ENABLE_CHAMADOS')),
     enableImpersonation: isTruthy(getPublicEnv('ENABLE_IMPERSONATION')),
+    /** Relatório de Tendências; a API também precisa de ENABLE_TRENDS_REPORT_ENDPOINT. */
+    enableTrendsReport: isTruthy(getPublicEnv('ENABLE_TRENDS_REPORT')),
   }
 }
 
