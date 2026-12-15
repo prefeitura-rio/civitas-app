@@ -321,9 +321,12 @@ describe('DownloadReport', () => {
       null,
     ])
   })
-  it.each([DownloadReport, EnhancedDownloadReport])(
-    'exports permanence details for ordinary and enriched searches (%p)',
-    async (Download) => {
+  it.each([
+    { search: 'busca normal', Download: DownloadReport },
+    { search: 'busca enriquecida', Download: EnhancedDownloadReport },
+  ])(
+    '$search: exports a single CSV row with stay start, end, detection count and duration',
+    async ({ Download }) => {
       const data = [
         {
           ...mockDetection,
@@ -370,7 +373,7 @@ describe('DownloadReport', () => {
       )
       expect(
         dataRows[0][headers.indexOf('Detecções na possível permanência')],
-      ).toBe(5)
+      ).toBe(4)
       expect(
         dataRows[0][headers.indexOf('Duração da possível permanência (min)')],
       ).toBe(15)

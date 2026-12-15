@@ -6,7 +6,14 @@ import { ReportFooter } from '@/components/custom/report-footer'
 import { ReportHeader } from '@/components/custom/report-header'
 import type { EnhancedDetectionDTO } from '@/hooks/useQueries/useEnhancedRadarsSearch'
 import type { CollectionPoint } from '@/models/entities'
-import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
+import {
+  consolidateRadarReportDetections,
+  countDistinctRadarPlates,
+} from '@/utils/consolidate-radar-report-detections'
+import {
+  formatRadarPossibleStayPdfCell,
+  RADAR_POSSIBLE_STAY_TITLE,
+} from '@/utils/radar-possible-stay'
 
 import { RadarReportCover } from './components/cover'
 import { RadarReportEmptyResult } from './components/radar-report-empty-result'
@@ -73,7 +80,7 @@ const columns = [
   { title: 'Ano Modelo', width: '8%', key: 'modelYear' },
   { title: 'Equipamento', width: '12%', key: 'equipmentCode' },
   { title: 'Velocidade [Km/h]', width: '10%', key: 'speed' },
-  { title: 'Possivelmente parado até', width: '18%', key: 'parado' },
+  { title: RADAR_POSSIBLE_STAY_TITLE, width: '18%', key: 'parado' },
 ] as const
 
 export type GroupedEnhancedDetection = {
@@ -137,13 +144,7 @@ export function RadarReportDocument({
               longitude={group.radars[0].longitude}
               location={group.location}
               radarIds={group.radars.map((r) => r.cetRioCode)}
-              totalPlates={
-                new Set(
-                  group.detections
-                    .map(({ plate }) => plate.trim().toUpperCase())
-                    .filter(Boolean),
-                ).size
-              }
+              totalPlates={countDistinctRadarPlates(group.detections)}
               brandModels={parameters.brandModels}
               colors={parameters.colors}
               plate={parameters.plate}
@@ -177,9 +178,7 @@ export function RadarReportDocument({
                             }}
                           >
                             {column.key === 'parado'
-                              ? row.parado
-                                ? `${format(row.possibleStayUntil ?? row.timestamp, 'dd/MM/yyyy HH:mm:ss')}\n${(row.total_deteccoes_parado ?? 0) + 1} detecções`
-                                : '—'
+                              ? formatRadarPossibleStayPdfCell(row)
                               : column.key === 'timestamp'
                                 ? format(row.timestamp, 'dd/MM/yyyy HH:mm:ss')
                                 : column.key === 'plate' && row.plate === ''

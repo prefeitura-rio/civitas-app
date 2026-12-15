@@ -19,9 +19,12 @@ const detection = {
   modelYear: '',
 }
 
-it.each([DetectionsTable, EnhancedDetectionsTable])(
-  'shows the end date and count on the first reading, hiding the final row (%p)',
-  (Table) => {
+it.each([
+  { search: 'busca normal', Table: DetectionsTable },
+  { search: 'busca enriquecida', Table: EnhancedDetectionsTable },
+])(
+  '$search: shows the end date and count on the first reading, hiding the final row',
+  ({ Table }) => {
     render(
       <Table
         isLoading={false}
@@ -52,7 +55,7 @@ it.each([DetectionsTable, EnhancedDetectionsTable])(
     expect(
       within(flaggedRow).getByText('18/11/2026 10:49:59'),
     ).toBeInTheDocument()
-    expect(within(flaggedRow).getByText('5 detecções')).toBeInTheDocument()
+    expect(within(flaggedRow).getByText('4 detecções')).toBeInTheDocument()
     expect(screen.getAllByText('18/11/2026 10:49:59')).toHaveLength(1)
     expect(within(normalRow).getByText('—')).toBeInTheDocument()
   },

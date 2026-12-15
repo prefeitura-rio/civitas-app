@@ -179,7 +179,7 @@ export function PointCard({ point }: PointCardProps) {
             : 'Sentido'}
         </span>
       </div>
-      {point.possibleStayToNext && (
+      {points[point.index - 1]?.possibleStayToNext && (
         <div className="ml-auto shrink-0 self-start">
           <PossibleStayBadge point={point} />
         </div>

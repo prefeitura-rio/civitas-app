@@ -61,9 +61,12 @@ const detection = {
   modelYear: '',
 }
 
-it.each([RadarReportDocument, EnhancedRadarReportDocument])(
-  'consolidates a stay on its first reading with the end date and count (%p)',
-  (Report) => {
+it.each([
+  { search: 'busca normal', Report: RadarReportDocument },
+  { search: 'busca enriquecida', Report: EnhancedRadarReportDocument },
+])(
+  '$search: consolidates a stay on its first reading with the end date and count',
+  ({ Report }) => {
     render(
       <Report
         parameters={{ from: new Date(), to: new Date(), radarIds: ['123'] }}
@@ -98,7 +101,7 @@ it.each([RadarReportDocument, EnhancedRadarReportDocument])(
     expect(screen.queryByText('18/11/2026 00:10:00')).not.toBeInTheDocument()
     expect(screen.getAllByText('ABC1D23')).toHaveLength(1)
     expect(
-      screen.getByText('18/11/2026 00:10:00\n5 detecções', {
+      screen.getByText('18/11/2026 00:10:00\n4 detecções', {
         normalizer: (text) => text,
       }),
     ).toBeInTheDocument()
@@ -111,35 +114,35 @@ it.each([RadarReportDocument, EnhancedRadarReportDocument])(
   },
 )
 
-describe.each([RadarReportDocument, EnhancedRadarReportDocument])(
-  'total de placas distintas (%p)',
-  (Report) => {
-    it.each([
-      { plates: ['ABC1D23', 'ABC1D23', 'EFG4H56'], expected: 2 },
-      { plates: ['ABC1D23', ' abc1d23 ', '', '   '], expected: 1 },
-      { plates: ['', '   '], expected: 0 },
-      { plates: [], expected: 0 },
-    ])('conta $expected placas em $plates', ({ plates, expected }) => {
-      render(
-        <Report
-          parameters={{ from: new Date(), to: new Date(), radarIds: ['123'] }}
-          data={[
-            {
-              location: 'Rua de teste',
-              radars: [radar],
-              detections: plates.map((plate, index) => ({
-                ...detection,
-                plate,
-                timestamp: `2026-11-17T10:0${index}:00-03:00`,
-              })),
-            },
-          ]}
-        />,
-      )
+describe.each([
+  { search: 'busca normal', Report: RadarReportDocument },
+  { search: 'busca enriquecida', Report: EnhancedRadarReportDocument },
+])('$search: total de placas distintas', ({ Report }) => {
+  it.each([
+    { plates: ['ABC1D23', 'ABC1D23', 'EFG4H56'], expected: 2 },
+    { plates: ['ABC1D23', ' abc1d23 ', '', '   '], expected: 1 },
+    { plates: ['', '   '], expected: 0 },
+    { plates: [], expected: 0 },
+  ])('conta $expected placas em $plates', ({ plates, expected }) => {
+    render(
+      <Report
+        parameters={{ from: new Date(), to: new Date(), radarIds: ['123'] }}
+        data={[
+          {
+            location: 'Rua de teste',
+            radars: [radar],
+            detections: plates.map((plate, index) => ({
+              ...detection,
+              plate,
+              timestamp: `2026-11-17T10:0${index}:00-03:00`,
+            })),
+          },
+        ]}
+      />,
+    )
 
-      expect(
-        screen.getByText(`Total de placas detectadas: ${expected}`),
-      ).toBeInTheDocument()
-    })
-  },
-)
+    expect(
+      screen.getByText(`Total de placas detectadas: ${expected}`),
+    ).toBeInTheDocument()
+  })
+})

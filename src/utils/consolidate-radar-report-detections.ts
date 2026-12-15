@@ -7,10 +7,22 @@ type Detection = {
   total_deteccoes_parado?: number
 }
 
+export type ConsolidatedRadarDetection<T> = T & {
+  possibleStayUntil?: string
+}
+
+export function countDistinctRadarPlates(
+  detections: readonly Pick<Detection, 'plate'>[],
+): number {
+  return new Set(
+    detections.map(({ plate }) => plate.trim().toUpperCase()).filter(Boolean),
+  ).size
+}
+
 export function consolidateRadarReportDetections<T extends Detection>(
   detections: readonly T[],
-): (T & { possibleStayUntil?: string })[] {
-  const rows: (T & { possibleStayUntil?: string })[] = []
+): ConsolidatedRadarDetection<T>[] {
+  const rows: ConsolidatedRadarDetection<T>[] = []
   const starts = new Map<string, number>()
   const ordered = [...detections].sort(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),

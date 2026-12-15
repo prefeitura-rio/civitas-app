@@ -25,7 +25,7 @@ function toPoint(overrides: Partial<ApiPoint> = {}) {
   ])[0].points[0]
 }
 
-it('shows a tentative label with the total detection count including the first reading', () => {
+it('shows a tentative label with the total detection count returned by the API', () => {
   const point = toPoint({
     parado: true,
     minutos_parado: 15,
@@ -36,7 +36,7 @@ it('shows a tentative label with the total detection count including the first r
   render(<PossibleStayBadge point={point} />)
 
   expect(
-    screen.getByText('Possivelmente parado · 5 detecções'),
+    screen.getByText('Possivelmente parado · 4 detecções'),
   ).toBeInTheDocument()
   expect(screen.queryByText('Possivelmente parado · 15 min')).toBeNull()
 })
@@ -69,7 +69,7 @@ it.each([
     initialPoint.possibleStay = true
     initialPoint.possibleStayToNext = true
     initialPoint.stayDurationMinutes = 15
-    initialPoint.stayDetectionCount = 5
+    initialPoint.stayDetectionCount = 4
     point.index = 1
     const movementPoint = toPoint({ datahora: '2026-11-13T10:20:00-03:00' })
     movementPoint.index = 2
@@ -101,16 +101,16 @@ it.each([
     )
 
     expect(
-      screen.queryAllByText('Possivelmente parado · 5 detecções'),
+      screen.queryAllByText('Possivelmente parado · 4 detecções'),
     ).toHaveLength((mixed ? 0 : 1) + (expanded ? 1 : 0))
     if (expanded) {
       expect(
-        within(screen.getByText('10:00').parentElement!).getByText(
-          'Possivelmente parado · 5 detecções',
+        within(screen.getByText('10:15').parentElement!).getByText(
+          'Possivelmente parado · 4 detecções',
         ),
       ).toBeInTheDocument()
       expect(
-        within(screen.getByText('10:15').parentElement!).queryByText(
+        within(screen.getByText('10:00').parentElement!).queryByText(
           /Possivelmente parado/,
         ),
       ).toBeNull()
@@ -118,7 +118,7 @@ it.each([
   },
 )
 
-it('keeps the flag and API duration on the final detection across different trips', () => {
+it('keeps the stay flag and detection count on the final reading across different trips', () => {
   const trips = formatCarPathResponse([
     {
       locations: [
@@ -164,7 +164,7 @@ it('keeps the flag and API duration on the final detection across different trip
 
   expect(screen.getAllByText(/Possivelmente parado/)).toHaveLength(1)
   expect(
-    screen.getByText('Possivelmente parado · 13 detecções'),
+    screen.getByText('Possivelmente parado · 12 detecções'),
   ).toBeInTheDocument()
 })
 
@@ -216,7 +216,7 @@ it('repeats the stay start in the next trip while preserving the preceding trip'
     false,
   ])
   expect(next.points[0].stayDurationMinutes).toBe(97)
-  expect(next.points[0].stayDetectionCount).toBe(128)
+  expect(next.points[0].stayDetectionCount).toBe(127)
   expect(next.points[0].secondsToNextPoint).toBe(98 * 60)
   expect(previous.points[1].secondsToNextPoint).toBeNull()
   expect(next.points.map((point) => point.possibleStayToNext)).toEqual([
@@ -254,6 +254,16 @@ it('repeats the stay start in the next trip while preserving the preceding trip'
   expect(screen.getByText('13 min')).toBeInTheDocument()
   expect(screen.getByText('09:09')).toBeInTheDocument()
   expect(
+    within(screen.getByText('10:47').parentElement!).getByText(
+      'Possivelmente parado · 127 detecções',
+    ),
+  ).toBeInTheDocument()
+  expect(
+    within(screen.getByText('09:09').parentElement!).queryByText(
+      /Possivelmente parado/,
+    ),
+  ).toBeNull()
+  expect(
     screen
       .getByText('11:00')
       .compareDocumentPosition(screen.getByText('10:47')) &
@@ -273,7 +283,7 @@ it('repeats the stay start in the next trip while preserving the preceding trip'
   ).toBeNull()
 })
 
-it('does not invent an initial reading when the sequence starts outside the search', () => {
+it('does not add the stay start when that reading is absent from the API response', () => {
   const trips = formatCarPathResponse([
     {
       locations: [

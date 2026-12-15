@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label'
 import type { EnhancedDetectionDTO } from '@/hooks/useQueries/useEnhancedRadarsSearch'
 import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
 
+import { createRadarPossibleStayColumn } from '../../components/radar-possible-stay-column'
+
 interface DetectionsTableProps {
   data: EnhancedDetectionDTO[]
   isLoading: boolean
@@ -74,26 +76,7 @@ export function EnhancedDetectionsTable({
       header: () => <Label className="text-right">Velocidade [Km/h]</Label>,
       cell: ({ row }) => <span>{row.getValue('speed')}</span>,
     },
-    {
-      accessorKey: 'parado',
-      header: () => <Label>Possivelmente parado até</Label>,
-      cell: ({ row }) =>
-        row.original.parado ? (
-          <span className="flex flex-col whitespace-nowrap">
-            <span>
-              {formatDate(
-                row.original.possibleStayUntil ?? row.original.timestamp,
-                'dd/MM/yyyy HH:mm:ss',
-              )}
-            </span>
-            <span>
-              {(row.original.total_deteccoes_parado ?? 0) + 1} detecções
-            </span>
-          </span>
-        ) : (
-          <span>—</span>
-        ),
-    },
+    createRadarPossibleStayColumn<(typeof tableData)[number]>(),
     {
       id: 'actions',
       header: () => <Label></Label>,

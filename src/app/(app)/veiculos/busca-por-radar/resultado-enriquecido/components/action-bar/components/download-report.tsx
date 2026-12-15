@@ -26,6 +26,7 @@ import type { UseSearchByRadarEnhancedResultDynamicFilter } from '@/hooks/useSea
 import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
 import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { downloadFile } from '@/utils/download-file'
+import { radarPossibleStayCsvColumns } from '@/utils/radar-possible-stay'
 
 import {
   type GroupedEnhancedDetection,
@@ -274,23 +275,7 @@ export function DownloadReport({
           getValue: ({ row }: EnrichedRadarCsvColumnContext) =>
             row.longitude.toString().replace('.', ','),
         },
-        {
-          header: 'Possivelmente parado até',
-          getValue: ({ row }: EnrichedRadarCsvColumnContext) =>
-            row.parado
-              ? formatCsvDateTime(row.possibleStayUntil ?? row.timestamp)
-              : null,
-        },
-        {
-          header: 'Detecções na possível permanência',
-          getValue: ({ row }: EnrichedRadarCsvColumnContext) =>
-            row.parado ? (row.total_deteccoes_parado ?? 0) + 1 : null,
-        },
-        {
-          header: 'Duração da possível permanência (min)',
-          getValue: ({ row }: EnrichedRadarCsvColumnContext) =>
-            row.parado ? (row.minutos_parado ?? null) : null,
-        },
+        ...radarPossibleStayCsvColumns,
       ] as const
       const enrichedRadarCsvHeaders = enrichedRadarCsvColumns.map(
         (column) => column.header,

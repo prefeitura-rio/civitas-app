@@ -45,7 +45,7 @@ function report(points: Point[]) {
   )
 }
 
-it('keeps trip titles and labels only the corresponding detection', () => {
+it('keeps both part titles, captions and a single permanence label', () => {
   const { container } = report([
     point,
     {

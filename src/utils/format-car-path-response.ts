@@ -96,8 +96,7 @@ export function formatCarPathResponse(response: GetCarPathResponse) {
             new Date(points[index + 1].inicio_permanencia!).getTime() ===
               new Date(point.datahora).getTime(),
           stayDurationMinutes: stay?.minutos_parado ?? 0,
-          // The query counts subsequent readings; include the first reading too.
-          stayDetectionCount: (stay?.total_deteccoes_parado ?? 0) + 1,
+          stayDetectionCount: stay?.total_deteccoes_parado ?? 0,
           latitude: point.latitude,
           longitude: point.longitude,
         }

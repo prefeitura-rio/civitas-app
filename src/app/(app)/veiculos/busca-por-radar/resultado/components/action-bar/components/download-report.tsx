@@ -27,6 +27,7 @@ import type { UseSearchByRadarResultDynamicFilter } from '@/hooks/useSearchByRad
 import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
 import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { downloadFile } from '@/utils/download-file'
+import { radarPossibleStayCsvColumns } from '@/utils/radar-possible-stay'
 
 import {
   type GroupedDetection,
@@ -198,23 +199,7 @@ export function DownloadReport({
           getValue: ({ row }: RadarCsvColumnContext) =>
             row.longitude.toString().replace('.', ','),
         },
-        {
-          header: 'Possivelmente parado até',
-          getValue: ({ row }: RadarCsvColumnContext) =>
-            row.parado
-              ? formatCsvDateTime(row.possibleStayUntil ?? row.timestamp)
-              : null,
-        },
-        {
-          header: 'Detecções na possível permanência',
-          getValue: ({ row }: RadarCsvColumnContext) =>
-            row.parado ? (row.total_deteccoes_parado ?? 0) + 1 : null,
-        },
-        {
-          header: 'Duração da possível permanência (min)',
-          getValue: ({ row }: RadarCsvColumnContext) =>
-            row.parado ? (row.minutos_parado ?? null) : null,
-        },
+        ...radarPossibleStayCsvColumns,
       ] as const
       const radarCsvHeaders = radarCsvColumns.map((column) => column.header)
       const radarCsvDataRows = csvData.map((row) =>
