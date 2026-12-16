@@ -24,8 +24,10 @@ import { useCarRadarSearchParams } from '@/hooks/useParams/useCarRadarSearchPara
 import { useCollectionPoints } from '@/hooks/useQueries/useCollectionPoints'
 import type { DetectionDTO } from '@/hooks/useQueries/useRadarsSearch'
 import type { UseSearchByRadarResultDynamicFilter } from '@/hooks/useSearchByRadarResultDynamicFilter'
+import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
 import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { downloadFile } from '@/utils/download-file'
+import { radarPossibleStayCsvColumns } from '@/utils/radar-possible-stay'
 
 import {
   type GroupedDetection,
@@ -124,7 +126,7 @@ export function DownloadReport({
       throw new Error('formattedSearchParams is required')
 
     if (fileType === 'CSV') {
-      const csvData = selectedData || []
+      const csvData = consolidateRadarReportDetections(selectedData || [])
       const isUsingDynamicFilters = applyFilters === ApplyFilters.Sim
       const metadataLines = [
         'Nome do relatório: Relatório de Busca por Equipamento',
@@ -197,6 +199,7 @@ export function DownloadReport({
           getValue: ({ row }: RadarCsvColumnContext) =>
             row.longitude.toString().replace('.', ','),
         },
+        ...radarPossibleStayCsvColumns,
       ] as const
       const radarCsvHeaders = radarCsvColumns.map((column) => column.header)
       const radarCsvDataRows = csvData.map((row) =>

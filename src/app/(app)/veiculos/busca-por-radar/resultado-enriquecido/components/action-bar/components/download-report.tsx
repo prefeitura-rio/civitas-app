@@ -23,8 +23,10 @@ import { useCarRadarSearchParams } from '@/hooks/useParams/useCarRadarSearchPara
 import { useCollectionPoints } from '@/hooks/useQueries/useCollectionPoints'
 import type { EnhancedDetectionDTO } from '@/hooks/useQueries/useEnhancedRadarsSearch'
 import type { UseSearchByRadarEnhancedResultDynamicFilter } from '@/hooks/useSearchByRadarEnhancedResultDynamicFilter'
+import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
 import { exportToCSV, formatCsvDateTime } from '@/utils/csv'
 import { downloadFile } from '@/utils/download-file'
+import { radarPossibleStayCsvColumns } from '@/utils/radar-possible-stay'
 
 import {
   type GroupedEnhancedDetection,
@@ -178,7 +180,7 @@ export function DownloadReport({
       applyFilters === ApplyFilters.Sim ? filters.filteredData : data
 
     if (fileType === 'CSV') {
-      const csvData = selectedData || []
+      const csvData = consolidateRadarReportDetections(selectedData || [])
       const isUsingDynamicFilters = applyFilters === ApplyFilters.Sim
       const metadataLines = [
         'Nome do relatório: Relatório de Busca Enriquecida por Radar',
@@ -273,6 +275,7 @@ export function DownloadReport({
           getValue: ({ row }: EnrichedRadarCsvColumnContext) =>
             row.longitude.toString().replace('.', ','),
         },
+        ...radarPossibleStayCsvColumns,
       ] as const
       const enrichedRadarCsvHeaders = enrichedRadarCsvColumns.map(
         (column) => column.header,

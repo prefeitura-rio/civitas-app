@@ -29,7 +29,7 @@ const methodologySteps = [
   },
   {
     highlight: 'Agrupamento dos pontos de detecção em viagens',
-    text: ', conforme os critérios descritos na Seção 2.b.',
+    text: ', conforme os critérios descritos a seguir.',
   },
   {
     highlight: 'Cálculo dos indicadores analíticos (KPIs)',
@@ -85,7 +85,7 @@ const limitations = [
     text: 'A ausência de detecções não significa, necessariamente, que o veículo de interesse tenha circulado por determinada região, uma vez que fatores como cobertura da rede de equipamentos, falhas de leitura ou ausência de captura podem impedir o registro.',
   },
   {
-    text: 'O conceito de viagem adotado neste relatório possui finalidade operacional e pode não representar exatamente um deslocamento real do veículo, uma vez que as viagens são definidas exclusivamente pelo intervalo de tempo entre detecções consecutivas.',
+    text: 'O conceito de viagem adotado neste relatório possui finalidade operacional e pode não representar exatamente um deslocamento real do veículo. Os registros são agrupados por critérios temporais. A indicação de possível permanência é apresentada na detecção correspondente e não altera o agrupamento das viagens.',
   },
   {
     text: 'Os pontos de detecção representam apenas os locais onde o veículo de interesse foi registrado pelos equipamentos LPR. Não é possível determinar o trajeto efetivamente percorrido entre dois pontos de detecção.',
@@ -392,10 +392,10 @@ export function ReportCover({
           de interesse que formam um deslocamento contínuo.{' '}
           <Text style={styles.strong}>
             Os registros são agrupados em uma mesma viagem quando o intervalo
-            entre um ponto de detecção e o seguinte é inferior a uma hora.
+            entre um ponto de detecção e o seguinte é de até uma hora.
           </Text>{' '}
-          Caso esse intervalo seja igual ou superior a uma hora, entende-se que
-          houve uma interrupção do deslocamento, iniciando uma nova viagem. As
+          Caso esse intervalo seja superior a uma hora, inicia-se uma nova
+          viagem. Esse critério não confirma uma interrupção do deslocamento. As
           viagens são apresentadas da mais recente para a mais antiga. Quando
           necessário para melhorar a visualização dos resultados, uma viagem
           poderá ser dividida em segmentos quando:
@@ -418,7 +418,70 @@ export function ReportCover({
         </View>
 
         <Text style={styles.subsectionTitle}>
-          3. Alerta de suspeita de clonagem
+          3. Veículo Possivelmente Parado
+        </Text>
+        <Text style={styles.paragraph}>
+          Esta função sinaliza quando um veículo possivelmente permaneceu parado
+          ou estacionado em um local. Para isso, o sistema identifica detecções
+          sucessivas da mesma placa, feitas pelo mesmo equipamento de leitura
+          LPR (ponto de coleta), em que o intervalo entre uma detecção e a
+          seguinte é inferior a 10 minutos. A indicação só é aplicada quando a
+          duração total dessa sequência, contada da primeira à última leitura, é
+          de pelo menos 10 minutos.
+        </Text>
+
+        <Text style={styles.paragraph}>
+          Nas sequências de detecções em que o veículo ficou possivelmente
+          parado, o relatório apresenta apenas a primeira e a última detecção,
+          ambas com a indicação “Possivelmente parado”, acompanhadas da
+          quantidade total de leituras realizadas no período. As leituras
+          intermediárias desse intervalo entram nessa contagem, mas não são
+          exibidas como posições individuais.
+        </Text>
+
+        <Text style={styles.paragraph}>
+          A indicação não gera uma viagem independente e não altera o
+          agrupamento das viagens, que segue o critério temporal descrito na
+          seção 2. Quando o veículo é detectado em outro local após um período
+          em que ele ficou possivelmente parado, entende-se que ele deixou de
+          estar parado, e essa nova detecção passa a ser exibida normalmente.
+          Para que se compreenda a continuidade do deslocamento, a última
+          detecção do veículo no ponto anterior é replicada na sequência da
+          viagem.
+        </Text>
+
+        <Text style={styles.paragraph}>
+          Exemplo: um veículo circulava pela cidade e, às 10h00, foi detectado
+          por um equipamento LPR voltado para a calçada. Ele continuou sendo
+          detectado por esse mesmo equipamento até as 11h25, totalizando 230
+          leituras, todas com intervalo inferior a 10 minutos entre leituras
+          sucessivas. Em vez de exibir as 230 leituras individualmente, o
+          relatório mostra apenas a primeira (10h00) e a última (11h25), ambas
+          com a indicação “Possivelmente parado – 230 leituras”. As 228 leituras
+          intermediárias estão contabilizadas nesse total, mas não aparecem como
+          posições individuais. Após as 11h25, o veículo volta a circular e é
+          detectado em outro local, que é exibido normalmente.
+        </Text>
+
+        <Text style={styles.paragraph}>
+          Quando a indicação não é aplicada: se a duração total da sequência for
+          inferior a 10 minutos. Nesse caso, a primeira detecção é apresentada e
+          as seguintes são exibidas quando o intervalo em relação à detecção
+          imediatamente anterior é de pelo menos 1 minuto. Assim, pausas breves,
+          como 3 minutos em um sinal de trânsito ou 7 minutos aguardando um
+          passageiro, não recebem a indicação de “Possivelmente parado”.
+        </Text>
+
+        <Text style={styles.paragraph}>
+          <Text style={styles.strong}>Importante:</Text> a indicação não
+          confirma que o veículo esteve parado ou estacionado. Ela representa
+          apenas um indício, baseado na recorrência de leituras da mesma placa
+          no mesmo local, segundo os critérios de intervalo e duração descritos
+          acima.
+        </Text>
+
+        <Text style={styles.subsectionTitle}>
+          4. Alerta de suspeita de clonagem
         </Text>
         <Text style={styles.paragraph}>
           O relatório apresenta um alerta automático quando o intervalo de tempo
@@ -467,7 +530,9 @@ export function ReportCover({
           {limitations.map(renderLimitationItem)}
         </View>
 
-        <Text style={styles.resultsTitle}>Resultados</Text>
+        <Text break style={styles.resultsTitle}>
+          Resultados
+        </Text>
 
         {!hasDetections && (
           <Text style={styles.emptyResultText}>

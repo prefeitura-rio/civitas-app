@@ -25,7 +25,9 @@ export function createVolatileLocalIdent(buildId) {
 }
 
 /**
- * Troca o `getLocalIdent` de todo css-loader com CSS Modules da config do webpack.
+ * Troca o `getLocalIdent` dos CSS Modules da aplicação, preservando o next/font.
+ * As fontes compartilham o target.css e dependem do hash gerado pelo font loader
+ * para distinguir famílias e opções; usar só o caminho causaria colisões.
  * Falha se não achar nenhum: uma mudança interna do Next não pode desligar a
  * medida sem ninguém perceber.
  */
@@ -43,6 +45,7 @@ export function applyVolatileCssModuleNames(config, buildId) {
     if (
       typeof rule.loader === 'string' &&
       rule.loader.includes('css-loader') &&
+      !rule.options.fontLoader &&
       modules &&
       typeof modules === 'object' &&
       typeof modules.getLocalIdent === 'function'

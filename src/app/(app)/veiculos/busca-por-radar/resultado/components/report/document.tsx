@@ -5,7 +5,15 @@ import React from 'react'
 import { ReportFooter } from '@/components/custom/report-footer'
 import { ReportHeader } from '@/components/custom/report-header'
 import type { DetectionDTO } from '@/hooks/useQueries/useRadarsSearch'
-import type { CollectionPoint, RadarDetection } from '@/models/entities'
+import type { CollectionPoint } from '@/models/entities'
+import {
+  consolidateRadarReportDetections,
+  countDistinctRadarPlates,
+} from '@/utils/consolidate-radar-report-detections'
+import {
+  formatRadarPossibleStayPdfCell,
+  RADAR_POSSIBLE_STAY_TITLE,
+} from '@/utils/radar-possible-stay'
 
 import { RadarReportCover } from './components/cover'
 import { RadarReportEmptyResult } from './components/radar-report-empty-result'
@@ -70,7 +78,8 @@ const columns = [
   { title: 'Placa', width: '15%', key: 'plate' },
   { title: 'Equipamento', width: '15%', key: 'equipmentCode' },
   { title: 'Velocidade [Km/h]', width: '20%', key: 'speed' },
-]
+  { title: RADAR_POSSIBLE_STAY_TITLE, width: '25%', key: 'parado' },
+] as const
 
 export type GroupedDetection = {
   location: string
@@ -109,7 +118,9 @@ export function RadarReportDocument({
   // Remove duplicates from each group's detections
   const filteredData = data.map((group) => ({
     ...group,
-    detections: removeDuplicates(group.detections),
+    detections: consolidateRadarReportDetections(
+      removeDuplicates(group.detections),
+    ),
   }))
 
   return (
@@ -129,7 +140,7 @@ export function RadarReportDocument({
               longitude={group.radars[0].longitude}
               location={group.location}
               radarIds={group.radars.map((r) => r.cetRioCode)}
-              totalDetections={group.detections.length}
+              totalPlates={countDistinctRadarPlates(group.detections)}
               plate={parameters.plate}
             />
             {group.detections.length > 0 ? (
@@ -160,12 +171,13 @@ export function RadarReportDocument({
                               width: column.width,
                             }}
                           >
-                            {column.key === 'timestamp'
-                              ? format(row.timestamp, 'dd/MM/yyyy HH:mm:ss')
-                              : column.key === 'plate' &&
-                                  row[column.key as keyof RadarDetection] === ''
-                                ? '-------'
-                                : row[column.key as keyof RadarDetection]}
+                            {column.key === 'parado'
+                              ? formatRadarPossibleStayPdfCell(row)
+                              : column.key === 'timestamp'
+                                ? format(row.timestamp, 'dd/MM/yyyy HH:mm:ss')
+                                : column.key === 'plate' && row.plate === ''
+                                  ? '-------'
+                                  : row[column.key]}
                           </Text>
                         ))}
                       </View>

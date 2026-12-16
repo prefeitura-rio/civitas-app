@@ -2,12 +2,16 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { formatDate } from 'date-fns'
 import { ArrowUpRight } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { useMemo } from 'react'
 
 import { Tooltip } from '@/components/custom/tooltip'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/data-table'
 import { Label } from '@/components/ui/label'
 import type { DetectionDTO } from '@/hooks/useQueries/useRadarsSearch'
+import { consolidateRadarReportDetections } from '@/utils/consolidate-radar-report-detections'
+
+import { createRadarPossibleStayColumn } from '../../components/radar-possible-stay-column'
 
 interface DetectionsTableProps {
   data: DetectionDTO[]
@@ -16,8 +20,12 @@ interface DetectionsTableProps {
 
 export function DetectionsTable({ data, isLoading }: DetectionsTableProps) {
   const router = useRouter()
+  const tableData = useMemo(
+    () => consolidateRadarReportDetections(data),
+    [data],
+  )
 
-  const columns: ColumnDef<DetectionDTO>[] = [
+  const columns: ColumnDef<(typeof tableData)[number]>[] = [
     {
       accessorKey: 'timestamp',
       header: () => <Label>Data e Hora</Label>,
@@ -49,6 +57,7 @@ export function DetectionsTable({ data, isLoading }: DetectionsTableProps) {
       header: () => <Label className="text-right">Velocidade [Km/h]</Label>,
       cell: ({ row }) => <span>{row.getValue('speed')}</span>,
     },
+    createRadarPossibleStayColumn<(typeof tableData)[number]>(),
     {
       id: 'actions',
       header: () => <Label></Label>,
@@ -71,6 +80,12 @@ export function DetectionsTable({ data, isLoading }: DetectionsTableProps) {
   ]
 
   return (
-    <DataTable columns={columns} data={data} isLoading={isLoading} pagination />
+    <DataTable
+      columns={columns}
+      data={tableData}
+      isLoading={isLoading}
+      pagination
+      tableClassName="[&_th:nth-last-child(2)]:w-px [&_th:nth-last-child(2)]:px-2 [&_td:nth-last-child(2)]:px-2"
+    />
   )
 }
