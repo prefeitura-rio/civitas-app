@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
 export function ReportPossibleStayDescription() {
   return (
     <View style={styles.container}>
-      <Text style={styles.strong}>Veículo Possivelmente Parado:</Text>
+      <Text style={styles.strong}>Veículo Possivelmente Parado</Text>
       <Text style={styles.paragraph}>
         Esta função sinaliza quando um veículo possivelmente permaneceu parado
         ou estacionado em um local. Para isso, o sistema identifica detecções

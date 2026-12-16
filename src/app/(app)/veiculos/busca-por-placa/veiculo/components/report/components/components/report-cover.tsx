@@ -418,7 +418,7 @@ export function ReportCover({
         </View>
 
         <Text style={styles.subsectionTitle}>
-          3. Veículo Possivelmente Parado:
+          3. Veículo Possivelmente Parado
         </Text>
         <Text style={styles.paragraph}>
           Esta função sinaliza quando um veículo possivelmente permaneceu parado
