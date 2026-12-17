@@ -44,7 +44,7 @@ export default function JointPlatesInCaseSetsReportDownloadProgressAlert({
   fileType,
   formData,
 }: DownloadReportsButtonProps) {
-  const { data, isPending, isError } = useQuery<ReportResponse>({
+  const { data, isPending, isError, error } = useQuery<ReportResponse>({
     queryKey: [
       'generate-pdf-report',
       nMinutes,
@@ -60,8 +60,8 @@ export default function JointPlatesInCaseSetsReportDownloadProgressAlert({
           const toDate = new Date(formData.date[index].to)
 
           const formatToUTCMinus3 = (date: Date) => {
-            date.setHours(date.getHours() - 3)
-            return date.toISOString().replace('.000Z', '')
+            const shifted = new Date(date.getTime() - 3 * 60 * 60 * 1000)
+            return shifted.toISOString().replace(/\.\d{3}Z$/, '')
           }
 
           return {
@@ -93,6 +93,23 @@ export default function JointPlatesInCaseSetsReportDownloadProgressAlert({
 
   if (!open) return null
 
+  const detail = (
+    error as { response?: { data?: { detail?: unknown } } } | null
+  )?.response?.data?.detail
+  const errorDetail =
+    typeof detail === 'string'
+      ? detail
+      : Array.isArray(detail)
+        ? detail
+            .map((item) =>
+              typeof item === 'object' && item && 'msg' in item
+                ? String((item as { msg?: unknown }).msg ?? '')
+                : String(item),
+            )
+            .filter(Boolean)
+            .join(' ')
+        : ''
+
   return (
     <AlertDialog open={open}>
       <AlertDialogContent>
@@ -100,7 +117,8 @@ export default function JointPlatesInCaseSetsReportDownloadProgressAlert({
           {isError ? (
             <>
               <p className="text-center text-red-500">
-                Erro ao gerar relatório. Por favor, tente novamente.
+                {errorDetail ||
+                  'Erro ao gerar relatório. Por favor, tente novamente.'}
               </p>
               <div className="mt-4 flex w-full justify-end">
                 <Button

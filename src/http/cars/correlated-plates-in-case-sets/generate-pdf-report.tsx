@@ -29,7 +29,6 @@ export async function generatePDFReport({
     {
       requested_plates_data: requestedPlatesData,
       n_minutes: nMinutes,
-      n_plates: 1000000000, // hardcoded as per requirements
       min_different_targets: minDifferentTargets,
       keep_buses: keepBuses,
       before_after: beforeAfter,

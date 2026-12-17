@@ -37,16 +37,50 @@ interface CsvRow {
   to: string
 }
 
-// dateRangeSchema to ensure start <= end
-const dateRangeSchema = z
+function startOfDay(date: Date) {
+  const d = new Date(date)
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+function endOfDay(date: Date) {
+  const d = new Date(date)
+  d.setHours(23, 59, 59, 999)
+  return d
+}
+
+function singleDayRange(date: Date) {
+  return { from: startOfDay(date), to: endOfDay(date) }
+}
+
+function defaultDay() {
+  return startOfDay(new Date())
+}
+
+function isSameCalendarDay(a: Date, b: Date) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  )
+}
+
+// Each requested plate covers exactly one calendar day (1 day of analysis per plate).
+export const dateRangeSchema = z
   .object({
     from: z.date(),
     to: z.date(),
   })
-  .refine((data) => !data.from || !data.to || data.from <= data.to, {
-    message: 'A data de início não pode ser posterior à data de fim.',
-    path: ['from'],
-  })
+  .refine(
+    (data) =>
+      !data.from ||
+      !data.to ||
+      (isSameCalendarDay(data.from, data.to) && data.from <= data.to),
+    {
+      message: 'Cada placa pode ser analisada em apenas 1 dia.',
+      path: ['to'],
+    },
+  )
 
 export const wideSearchSchema = z
   .object({
@@ -82,9 +116,9 @@ export function CorrelatedPlatesInCaseSetsForm() {
     : [{ id: Date.now() }, { id: Date.now() + 1 }]
 
   const [rows, setRows] = useState<{ id: number }[]>(initialRows)
-  const [nMinutes, setNMinutes] = useState<number>(prefilledData.n_minutes || 3)
+  const [nMinutes, setNMinutes] = useState<number>(prefilledData.n_minutes || 1)
   const [nPlates, setNPlates] = useState<number>(
-    prefilledData.min_different_targets || 2,
+    Math.max(2, prefilledData.min_different_targets || 2),
   )
   const [showDownloadDialog, setShowDownloadDialog] = useState<boolean>(false)
   const [fileType] = useState<FileType>(FileType.PDF)
@@ -106,42 +140,9 @@ export function CorrelatedPlatesInCaseSetsForm() {
         prefilledData.requested_plates_data?.map((data) => data.plate) ||
         rows.map(() => ''),
       date:
-        prefilledData.requested_plates_data?.map((data) => ({
-          from: data.start
-            ? (() => {
-                const d = new Date(data.start)
-                d.setHours(0, 0, 0, 0)
-                return d
-              })()
-            : (() => {
-                const d = new Date(Date.now() - 1000 * 60 * 60 * 24 * 7)
-                d.setHours(0, 0, 0, 0)
-                return d
-              })(),
-          to: data.end
-            ? (() => {
-                const d = new Date(data.end)
-                d.setHours(23, 59, 0, 0)
-                return d
-              })()
-            : (() => {
-                const d = new Date()
-                d.setHours(23, 59, 0, 0)
-                return d
-              })(),
-        })) ||
-        rows.map(() => ({
-          from: (() => {
-            const d = new Date(Date.now() - 1000 * 60 * 60 * 24 * 7)
-            d.setHours(0, 0, 0, 0)
-            return d
-          })(),
-          to: (() => {
-            const d = new Date()
-            d.setHours(23, 59, 0, 0)
-            return d
-          })(),
-        })),
+        prefilledData.requested_plates_data?.map((data) =>
+          singleDayRange(data.start ? new Date(data.start) : defaultDay()),
+        ) || rows.map(() => singleDayRange(defaultDay())),
       keep_buses: prefilledData.keep_buses ?? false,
       beforeAfter: prefilledData.before_after || 'both',
     },
@@ -164,21 +165,10 @@ export function CorrelatedPlatesInCaseSetsForm() {
     const currentDates = getValues('date') || []
 
     setValue('plate', [...currentPlates, ''] as [string, ...string[]])
-    setValue('date', [
-      ...currentDates,
-      {
-        from: (() => {
-          const d = new Date(Date.now() - 1000 * 60 * 60 * 24 * 7)
-          d.setHours(0, 0, 0, 0)
-          return d
-        })(),
-        to: (() => {
-          const d = new Date()
-          d.setHours(23, 59, 0, 0)
-          return d
-        })(),
-      },
-    ] as [{ from: Date; to: Date }, ...Array<{ from: Date; to: Date }>])
+    setValue('date', [...currentDates, singleDayRange(defaultDay())] as [
+      { from: Date; to: Date },
+      ...Array<{ from: Date; to: Date }>,
+    ])
   }
 
   const removeRow = (id: number) => {
@@ -207,30 +197,8 @@ export function CorrelatedPlatesInCaseSetsForm() {
     setRows([{ id: Date.now() }, { id: Date.now() + 1 }])
     setValue('plate', ['', ''] as [string, ...string[]])
     setValue('date', [
-      {
-        from: (() => {
-          const d = new Date(Date.now() - 1000 * 60 * 60 * 24 * 7)
-          d.setHours(0, 0, 0, 0)
-          return d
-        })(),
-        to: (() => {
-          const d = new Date()
-          d.setHours(23, 59, 0, 0)
-          return d
-        })(),
-      },
-      {
-        from: (() => {
-          const d = new Date(Date.now() - 1000 * 60 * 60 * 24 * 7)
-          d.setHours(0, 0, 0, 0)
-          return d
-        })(),
-        to: (() => {
-          const d = new Date()
-          d.setHours(23, 59, 0, 0)
-          return d
-        })(),
-      },
+      singleDayRange(defaultDay()),
+      singleDayRange(defaultDay()),
     ] as [{ from: Date; to: Date }, { from: Date; to: Date }])
   }
 
@@ -239,7 +207,13 @@ export function CorrelatedPlatesInCaseSetsForm() {
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-2">
         <Card className="p-4">
           <div className="flex items-center justify-between gap-4 overflow-hidden pb-4">
-            <Label>Placas demandadas:</Label>
+            <div className="space-y-1">
+              <Label>Placas do input (1 dia por placa):</Label>
+              <p className="text-xs text-muted-foreground">
+                Cada placa é analisada em um único dia. Adicione uma linha por
+                placa/dia.
+              </p>
+            </div>
             <div className="flex items-center gap-2">
               <Tooltip
                 text="Limpar placas"
@@ -263,7 +237,7 @@ export function CorrelatedPlatesInCaseSetsForm() {
             {rows.map((row, index) => (
               <div
                 key={row.id}
-                className="mb-2 grid w-full grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto]"
+                className="mb-2 grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
               >
                 <div className="flex w-full items-center gap-2">
                   <div className="relative w-full">
@@ -296,49 +270,34 @@ export function CorrelatedPlatesInCaseSetsForm() {
                     control={control}
                     render={({ field }) => (
                       <DatePicker
-                        type="datetime-local"
-                        value={field.value || new Date()}
+                        type="date"
+                        value={field.value || defaultDay()}
                         onChange={(newDate) => {
-                          if (newDate) {
-                            field.onChange(newDate)
+                          const resolved =
+                            typeof newDate === 'function'
+                              ? newDate(field.value)
+                              : newDate
+                          if (resolved) {
+                            const range = singleDayRange(resolved)
+                            field.onChange(range.from)
+                            setValue(`date.${index}.to`, range.to, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            })
                           }
                         }}
                         fromDate={undefined} // Allow any past date
-                        toDate={formData.date?.[index]?.to || today}
-                        className="w-full"
-                        placeholder="Data início"
-                      />
-                    )}
-                  />
-                  {errors.date?.[index]?.from?.message && (
-                    <span className="text-xs text-red-500">
-                      {errors.date?.[index]?.from?.message}
-                    </span>
-                  )}
-                </div>
-                <div className="flex w-full flex-col gap-2">
-                  <Controller
-                    name={`date.${index}.to`}
-                    control={control}
-                    render={({ field }) => (
-                      <DatePicker
-                        type="datetime-local"
-                        value={field.value || new Date()}
-                        onChange={(newDate) => {
-                          if (newDate) {
-                            field.onChange(newDate)
-                          }
-                        }}
-                        fromDate={formData.date?.[index]?.from || undefined}
                         toDate={today}
                         className="w-full"
-                        placeholder="Data fim"
+                        placeholder="Dia da análise"
                       />
                     )}
                   />
-                  {errors.date?.[index]?.to && (
+                  {(errors.date?.[index]?.from?.message ||
+                    errors.date?.[index]?.to?.message) && (
                     <span className="text-xs text-red-500">
-                      {errors.date?.[index]?.to?.message}
+                      {errors.date?.[index]?.from?.message ||
+                        errors.date?.[index]?.to?.message}
                     </span>
                   )}
                 </div>
@@ -394,7 +353,8 @@ export function CorrelatedPlatesInCaseSetsForm() {
                 Importar de CSV
               </span>
               <span className="mb-2 text-xs text-gray-500">
-                Clique para importar um arquivo CSV com as placas demandadas.
+                Clique para importar um arquivo CSV com as placas do input (1
+                dia por placa: colunas plate, from e to no mesmo dia).
               </span>
               <input
                 id="csv-upload"
@@ -438,8 +398,15 @@ export function CorrelatedPlatesInCaseSetsForm() {
                           e.target.value = ''
                           return
                         }
+                        if (!isSameCalendarDay(fromDate, toDate)) {
+                          toast.error(
+                            'Cada placa do CSV deve conter apenas 1 dia (from e to no mesmo dia).',
+                          )
+                          e.target.value = ''
+                          return
+                        }
                         plates.push(row.plate.toUpperCase())
-                        dates.push({ from: fromDate, to: toDate })
+                        dates.push(singleDayRange(fromDate))
                       }
                       setRows(plates.map((_, i) => ({ id: Date.now() + i })))
                       setValue('plate', plates as [string, ...string[]])
@@ -476,7 +443,9 @@ export function CorrelatedPlatesInCaseSetsForm() {
 
         <Card className="p-4">
           <div className="space-y-2">
-            <Label>Intervalo de interesse ao redor das detecções:</Label>
+            <Label>
+              Janela de interesse ao redor das detecções (± minutos):
+            </Label>
             <div className="w-full space-y-2 pl-4 pr-2 pt-6">
               <Slider
                 unity="min"
@@ -496,21 +465,23 @@ export function CorrelatedPlatesInCaseSetsForm() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Quantidade mínima de placas de interesse diferentes:</Label>
+            <Label>
+              Quantidade mínima de placas do input diferentes (mín. 2):
+            </Label>
             <div className="w-full space-y-2 pl-4 pr-2 pt-6">
               <Slider
                 unity="placas"
                 value={[nPlates]}
                 onValueChange={(value) => {
-                  setNPlates(value[0])
+                  setNPlates(Math.max(2, value[0]))
                 }}
                 defaultValue={[nPlates]}
                 max={100}
-                min={1}
+                min={2}
                 step={1}
               />
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Min: 1 placas</span>
+                <span>Min: 2 placas</span>
                 <span>Max: 100 placas</span>
               </div>
             </div>
